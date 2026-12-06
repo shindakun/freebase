@@ -9,10 +9,11 @@ key.
 - **One tool.** Bash. Long jobs and helper agents run as Herdr terminals
   through `hc`.
 - **Meter.** After each tool call the model sees one line: turn, context
-  against the window, tokens, resets, elapsed time.
-- **Context reset.** The model writes the notes to keep and runs
-  `freebase-reset`. The conversation clears and restarts from the notes in the
-  same pane.
+  against the window, tokens, cost at API rates, context actions, elapsed time.
+- **Context actions.** The model manages its own context with three commands:
+  drop single items with `freebase-context drop`, compact with
+  `freebase-reset --compact`, or start fresh from its notes with
+  `freebase-reset`.
 
 On five benchmark tasks, Freebase matched the default profile's scores with 4
 to 10 times fewer input tokens. See
@@ -36,8 +37,8 @@ hc run --bg --name w1 -- freebase "task"   # a helper agent in its own terminal
 ```
 
 In Herdr, the agent menu has "Claude (freebase)". The command palette entry
-"Freebase meter" shows the context, tokens, turns and resets of every Freebase
-agent. Install details: [docs/build.md](docs/build.md).
+"Freebase meter" shows the context, tokens, cost and context actions of every
+Freebase agent. Install details: [docs/build.md](docs/build.md).
 
 State lives in `~/.freebase`: meter files, live snapshots, handoff notes, the
 handoff archive, logs.

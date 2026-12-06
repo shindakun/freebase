@@ -27,6 +27,7 @@ def snapshot(event: dict[str, Any]) -> dict[str, Any]:
         "model": model.get("id") if isinstance(model, dict) else model,
         "window": cw.get("context_window_size"),
         "usage": cw.get("current_usage"),
+        "cost": (event.get("cost") or {}).get("total_cost_usd"),
     }
 
 
@@ -44,7 +45,10 @@ def text(snap: dict[str, Any], meter: dict[str, Any] | None) -> str:
     if meter:
         last = meter.get("last") or {}
         parts.append(f"turn {last.get('turn', 0)}")
-        parts.append(f"resets {meter.get('resets', 0)}")
+        if last.get("cost") is not None:
+            parts.append(state.money(last["cost"]))
+        parts.append(f"resets {meter.get('resets', 0)}, compacts {meter.get('compacts', 0)}, "
+                     f"edits {meter.get('edits', 0)}")
         parts.append(f"{(time.time() - meter['t0']) / 60:.0f} min")
     return " | ".join(parts)
 

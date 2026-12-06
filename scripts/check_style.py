@@ -12,12 +12,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SUFFIXES = {".md", ".py", ".json", ".yml", ".yaml", ".cmd", ".js", ""}
 SKIP = {".git", "__pycache__"}
+GENERATED = {"jsconfig.json"}  # herdr-app check writes these into mod folders; .gitignore excludes them
 EM_DASH = chr(0x2014)
 
 
 def files() -> list[Path]:
     out = []
     for p in ROOT.rglob("*"):
+        if p.name in GENERATED or p.name.endswith(".d.ts"):
+            continue
         if p.is_file() and not SKIP & set(p.relative_to(ROOT).parts) and p.suffix in SUFFIXES:
             out.append(p)
     return sorted(out)

@@ -73,7 +73,7 @@ def install(home: Path, dry: bool) -> list[str]:
     if not dry:
         dst.mkdir(parents=True, exist_ok=True)
         for f in src.iterdir():
-            if f.is_file():
+            if f.is_file() and f.name not in APP_WRITTEN and not f.name.endswith(".d.ts"):
                 shutil.copyfile(f, dst / f.name)
 
     log.append(f"add to PATH: {REPO / 'bin'}")

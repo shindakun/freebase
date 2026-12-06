@@ -7,6 +7,8 @@ State lives in FREEBASE_STATE (default ~/.freebase):
     live/<key>.json         the current API call, from the status line
     handoff/<key>.md        notes the model keeps across a reset
     handoff/archive/        every handoff used by a reset
+    edit/<key>.json         a pending transcript edit from freebase-context
+    relaunch/<key>.json     the session the launcher resumes after /exit
     logs/                   hook and helper logs
 
 <key> is the Herdr terminal ID (HC_TERMINAL_ID). Outside Herdr it is
@@ -41,6 +43,14 @@ def handoff_path(key: str) -> Path:
     return root() / "handoff" / f"{key}.md"
 
 
+def edit_path(key: str) -> Path:
+    return root() / "edit" / f"{key}.json"
+
+
+def relaunch_path(key: str) -> Path:
+    return root() / "relaunch" / f"{key}.json"
+
+
 def archive_dir() -> Path:
     return root() / "handoff" / "archive"
 
@@ -69,7 +79,7 @@ def save_json(path: Path, data: Any) -> None:
 
 
 def new_meter(key: str) -> dict[str, Any]:
-    return {"key": key, "t0": time.time(), "resets": 0, "sessions": {}}
+    return {"key": key, "t0": time.time(), "resets": 0, "compacts": 0, "edits": 0, "sessions": {}}
 
 
 def context_window(model: str | None) -> int | None:
@@ -82,3 +92,8 @@ def context_window(model: str | None) -> int | None:
 
 def sender_free_env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if k not in HC_SENDER_VARS}
+
+
+def money(usd: float) -> str:
+    """Dollars, with a third decimal below $1 so small sessions do not read as zero."""
+    return f"${usd:.2f}" if usd >= 1 else f"${usd:.3f}"

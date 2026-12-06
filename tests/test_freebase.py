@@ -23,6 +23,7 @@ import launch
 import meter
 import run as bench
 import status
+import transcript
 import state
 
 
@@ -152,8 +153,9 @@ class StatusTest(StateDir):
         snap = status.snapshot(self.EVENT)
         self.assertEqual((snap["model"], snap["window"], snap["session"]), ("claude-opus-5-5", 1_000_000, "S"))
         self.assertEqual(status.text(snap, None), "freebase | context 61k/1.0M")
-        m = {"t0": time.time(), "resets": 2, "last": {"turn": 9}}
-        self.assertEqual(status.text(snap, m), "freebase | context 61k/1.0M | turn 9 | resets 2 | 0 min")
+        m = {"t0": time.time(), "resets": 2, "edits": 1, "last": {"turn": 9, "cost": 0.0123}}
+        self.assertEqual(status.text(snap, m),
+                         "freebase | context 61k/1.0M | turn 9 | $0.012 | resets 2, compacts 0, edits 1 | 0 min")
 
     def test_main_writes_live_file(self) -> None:
         env = {**os.environ, "FREEBASE_STATE": self.tmp.name, "HC_TERMINAL_ID": "t5"}
@@ -169,7 +171,12 @@ class FakeHc:
 
     def __call__(self, *args: str) -> subprocess.CompletedProcess:
         self.calls.append(args)
-        out = json.dumps({"status": self.status}) if args[0] == "wait" else "{}"
+        if args[0] == "wait":
+            out = json.dumps({"status": self.status})
+        elif args[0] == "get":
+            out = json.dumps({"status": {"state": "idle"}, "status_ms": int(time.time() * 1000) + 1000})
+        else:
+            out = "{}"
         return subprocess.CompletedProcess(args, 0, out, "")
 
 
@@ -182,7 +189,7 @@ class HelperTest(StateDir):
 
     def test_clear_then_seed_with_no_wait_between(self) -> None:
         h, fake = self.handoff("keep this"), FakeHc()
-        self.assertEqual(helper.run("t3", h, fake), 0)
+        self.assertEqual(helper.run("t3", "reset", h, fake), 0)
         self.assertEqual([c[0] for c in fake.calls], ["wait", "send", "send"])
         self.assertEqual(fake.calls[1], ("send", "t3", "/clear"))
         self.assertEqual(fake.calls[2], ("send", "t3", helper.seed(1, h)))
@@ -191,19 +198,19 @@ class HelperTest(StateDir):
 
     def test_reset_count_increments(self) -> None:
         h = self.handoff("x")
-        helper.run("t3", h, FakeHc())
+        helper.run("t3", "reset", h, FakeHc())
         fake = FakeHc()
-        helper.run("t3", h, fake)
+        helper.run("t3", "reset", h, fake)
         self.assertIn("Context reset 2.", fake.calls[2][2])
 
     def test_still_working_sends_nothing(self) -> None:
         fake = FakeHc("working")
-        self.assertEqual(helper.run("t3", self.handoff("x"), fake), 1)
+        self.assertEqual(helper.run("t3", "reset", self.handoff("x"), fake), 1)
         self.assertEqual([c[0] for c in fake.calls], ["wait"])
 
     def test_empty_handoff_refused(self) -> None:
         fake = FakeHc()
-        self.assertEqual(helper.run("t3", self.handoff("  \n"), fake), 1)
+        self.assertEqual(helper.run("t3", "reset", self.handoff("  \n"), fake), 1)
         self.assertEqual(fake.calls[1][2][:14], "Reset refused:")
         self.assertFalse(state.archive_dir().exists())
 
@@ -241,7 +248,8 @@ class LaunchTest(StateDir):
 
     def test_wrappers_point_at_existing_scripts(self) -> None:
         bin_dir = LIB.parent / "bin"
-        for name, script in (("freebase", "launch.py"), ("freebase-reset", "reset.py")):
+        for name, script in (("freebase", "launch.py"), ("freebase-reset", "reset.py"),
+                             ("freebase-context", "context.py")):
             cmd = (bin_dir / f"{name}.cmd").read_bytes()
             self.assertIn(f"..\\lib\\{script}".encode(), cmd)
             self.assertNotIn(b"\r", cmd.replace(b"\r\n", b""))
@@ -379,6 +387,117 @@ class BenchUsageExtrasTest(StateDir):
             bench.project_dir = old
         self.assertEqual(u["compactions"], [{"trigger": "auto", "pre_tokens": 215598, "post_tokens": 16188}])
         self.assertTrue(u["peeked"])
+
+
+
+NL = "\n"
+
+
+def chain(*entries: dict) -> str:
+    """Transcript lines with uuid and parentUuid links, in order."""
+    out, prev = [], None
+    for i, e in enumerate(entries):
+        e = {"uuid": f"u{i}", "parentUuid": prev, "sessionId": "S", "timestamp": "2026-12-06T10:00:00Z", **e}
+        prev = e["uuid"]
+        out.append(json.dumps(e))
+    return NL.join(out) + NL
+
+
+def user(text: str) -> dict:
+    return {"type": "user", "message": {"role": "user", "content": text}}
+
+
+def call(mid: str, tool: str | None = None, text: str = "") -> dict:
+    if tool:
+        content = [{"type": "tool_use", "id": tool, "input": {"command": "ls"}}]
+    else:
+        content = [{"type": "text", "text": text}]
+    return {"type": "assistant", "message": {"id": mid, "content": content}}
+
+
+def result(tool: str) -> dict:
+    return {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tool}]}}
+
+
+class TranscriptTest(StateDir):
+    def sample(self) -> Path:
+        p = self.dir / "S.jsonl"
+        p.write_bytes(chain(user("first"), call("m1", "t1"), result("t1"), call("m2", text="done one"),
+                            {"type": "attachment", "attachment": {"type": "instructions"}},
+                            user("second"), call("m3", "t2"), result("t2"), call("m4", text="done two")).encode())
+        return p
+
+    def test_items_pair_tool_calls_with_results(self) -> None:
+        its = transcript.items(transcript.rows(self.sample()))
+        self.assertEqual([(i["n"], i["kind"], len(i["uuids"])) for i in its],
+                         [(1, "user", 1), (2, "tool call", 2), (3, "assistant", 1),
+                          (4, "user", 1), (5, "tool call", 2), (6, "assistant", 1)])
+
+    def test_edit_drops_items_relinks_and_inserts_note(self) -> None:
+        path, new = transcript.edit(self.sample(), {1, 2, 3}, "first part done")
+        rows = transcript.rows(path)
+        self.assertTrue(all(r["sessionId"] == new for r in rows))
+        uuids = {r["uuid"] for r in rows}
+        self.assertNotIn("u1", uuids)
+        self.assertNotIn("u2", uuids)
+        for r in rows:
+            self.assertTrue(r["parentUuid"] is None or r["parentUuid"] in uuids)
+        note = next(r for r in rows if "[context note]" in str(r.get("message")))
+        self.assertIsNone(note["parentUuid"])
+        self.assertEqual(next(r for r in rows if r["uuid"] == "u4")["parentUuid"], note["uuid"])
+        self.assertEqual(len(transcript.items(rows)), 4)
+
+    def test_edit_without_note(self) -> None:
+        path, _ = transcript.edit(self.sample(), {5}, None)
+        rows = transcript.rows(path)
+        self.assertEqual(next(r for r in rows if r["uuid"] == "u8")["parentUuid"], "u5")
+
+    def test_parse_ranges(self) -> None:
+        self.assertEqual(transcript.parse_ranges(["2-4", "6"], 6), {2, 3, 4, 6})
+        with self.assertRaises(ValueError):
+            transcript.parse_ranges(["5-9"], 6)
+
+
+class ContextActionTest(StateDir):
+    def test_compact_sends_instructions_then_seed(self) -> None:
+        fake = FakeHc()
+        self.assertEqual(helper.run("t3", "compact", "keep the repo state", fake, sleep=lambda _s: None), 0)
+        sends = [c for c in fake.calls if c[0] == "send"]
+        self.assertEqual(sends[0], ("send", "t3", "/compact keep the repo state"))
+        self.assertIn("Context compacted (1)", sends[1][2])
+        self.assertEqual(state.load_json(state.meter_path("t3"), {})["compacts"], 1)
+
+    def test_edit_writes_session_relaunch_and_offset(self) -> None:
+        src = TranscriptTest.sample(self)
+        req = state.edit_path("t3")
+        state.save_json(req, {"transcript": str(src), "drop": [1, 2, 3], "note": "x"})
+        fake = FakeHc()
+        self.assertEqual(helper.run("t3", "edit", str(req), fake, sleep=lambda _s: None), 0)
+        new = state.load_json(state.relaunch_path("t3"), {})["resume"]
+        self.assertTrue((self.dir / f"{new}.jsonl").is_file())
+        meter = state.load_json(state.meter_path("t3"), {})
+        self.assertEqual(meter["edits"], 1)
+        self.assertEqual(meter["sessions"][new]["offset"], (self.dir / f"{new}.jsonl").stat().st_size)
+        sends = [c for c in fake.calls if c[0] == "send"]
+        self.assertEqual(sends[0], ("send", "t3", "/exit"))
+        self.assertIn("removed items 1, 2, 3", sends[1][2])
+        self.assertFalse(req.exists())
+
+    def test_unknown_mode(self) -> None:
+        self.assertEqual(helper.run("t3", "bogus", "", FakeHc()), 2)
+
+    def test_relaunch_keeps_only_session_independent_flags(self) -> None:
+        self.assertEqual(launch.kept_flags(["--model", "opus", "-p", "task", "--resume", "x", "--effort", "high"]),
+                         ["--model", "opus", "--effort", "high"])
+
+    def test_money(self) -> None:
+        self.assertEqual((state.money(0.0015), state.money(1.5), state.money(23.613)), ("$0.002", "$1.50", "$23.61"))
+
+    def test_meter_line_has_cost_and_actions(self) -> None:
+        t = {"turn": 3, "context": 10, "window": 100, "in": 30, "cached": 20, "out": 5, "cost": 1.5,
+             "resets": 1, "compacts": 2, "edits": 3, "minutes": 1.0}
+        self.assertEqual(meter.line(t), "[meter] turn 3 | context 10 / 100 | in 30 (cached 20) out 5 | "
+                                        "$1.50 at API rates | resets 1, compacts 2, edits 3 | 1.0 min")
 
 
 class InstallTest(StateDir):

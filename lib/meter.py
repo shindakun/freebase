@@ -87,10 +87,18 @@ def totals(meter: dict[str, Any], current: str, live: dict[str, Any] | None, cou
         "in": sum(s["in"] for s in sessions),
         "cached": sum(s["cached"] for s in sessions),
         "out": sum(s["out"] for s in sessions),
-        "resets": meter["resets"],
+        "resets": meter.get("resets", 0),
+        "compacts": meter.get("compacts", 0),
+        "edits": meter.get("edits", 0),
+        "cost": None,
         "minutes": (time.time() - meter["t0"]) / 60,
         "model": cur["model"],
     }
+    if live and live.get("cost") is not None:
+        cur["cost"] = float(live["cost"])
+    costs = [s["cost"] for s in sessions if s.get("cost") is not None]
+    if costs:
+        t["cost"] = sum(costs)
     if live:
         t["window"] = live.get("window")
         t["model"] = live.get("model") or t["model"]
@@ -108,8 +116,10 @@ def totals(meter: dict[str, Any], current: str, live: dict[str, Any] | None, cou
 
 def line(t: dict[str, Any]) -> str:
     window = f" / {t['window']:,}" if t["window"] else ""
+    cost = f" | {state.money(t['cost'])} at API rates" if t.get("cost") is not None else ""
     return (f"[meter] turn {t['turn']} | context {t['context']:,}{window} | in {t['in']:,} "
-            f"(cached {t['cached']:,}) out {t['out']:,} | resets {t['resets']} | {t['minutes']:.1f} min")
+            f"(cached {t['cached']:,}) out {t['out']:,}{cost} | resets {t['resets']}, compacts {t['compacts']}, "
+            f"edits {t['edits']} | {t['minutes']:.1f} min")
 
 
 def run(event: dict[str, Any]) -> str:
@@ -120,7 +130,7 @@ def run(event: dict[str, Any]) -> str:
     sess = meter["sessions"].setdefault(sid, new_session())
     counted = scan(Path(event["transcript_path"]), sess, event.get("tool_use_id"))
     t = totals(meter, sid, fresh_live(key, sid), counted)
-    meter["last"] = {**t, "at": time.time(), "session": sid}
+    meter["last"] = {**t, "at": time.time(), "session": sid, "transcript": event["transcript_path"]}
     state.save_json(path, meter)
     return line(t)
 

@@ -10,11 +10,17 @@ it with `hc read NAME`, wait for it with `hc wait NAME`, end it with
 setup is `hc run --bg --name NAME -- freebase "TASK"`.
 
 After each tool call the harness appends one meter line: turn, context size
-against the window, tokens in and out, cached share, resets, and elapsed time.
+against the window, tokens in and out, cost at API rates, context actions, and
+elapsed time.
 
-Your context is yours to manage. To start fresh, write what you need to keep
-to the file in $FREEBASE_HANDOFF, run `freebase-reset`, and end your reply.
-The harness clears the conversation and opens the next one with that file. A
-reset loses everything not in the file.
+Your context is yours to manage. Each call sends all of it again, so stale
+output costs on every later call. `freebase-context show` lists its items with
+their size. Three commands change it when your reply ends:
+- `freebase-context drop 3-9 12 --note TEXT` removes those items and puts TEXT
+  in their place. The rest stays.
+- `freebase-reset --compact TEXT` replaces the conversation with a summary.
+  TEXT says what the summary keeps.
+- `freebase-reset` starts fresh from the notes in $FREEBASE_HANDOFF. Nothing
+  else stays.
 
 When the task is done, reply without a tool call. Say what changed and where.

@@ -71,12 +71,26 @@ longspec and repairs were built to push context past 200k tokens. Neither did.
   and fuzzed every module against it.
 
 Opus finds the structure of a generated task and scripts the work. A test of
-context resets against compaction needs real, varied work.
+context management needs real, varied work.
+
+## One long working session
+
+The build session for this repository moved into a Freebase pane after 135 API
+calls. It ran 98 more calls there, with the reset as the only context action.
+
+| Part | API calls | Tokens in | Context at start and end | Mean context per call | Compactions or resets |
+| --- | --- | --- | --- | --- | --- |
+| Before Freebase | 135 | 20,589,109 | 44,900 to 246,861 | 152,511 | 0 |
+| In Freebase | 98 | 33,791,610 | 250,359 to 414,703 | 344,812 | 0 |
+
+The model saw the meter after every call and never reset. Step 7 in
+[build.md](../build.md) adds item edits, model-run compaction and cost in the
+meter as a result.
 
 ## Limits
 
 - One or two runs per task. The numbers show direction, not spread.
-- No run exercised the context reset. Its live tests are in
+- No benchmark run exercised a context action. Their live tests are in
   [build.md](../build.md).
 - Cached tokens dominate both profiles. On a subscription, token totals measure
   load on the usage limits, not cost.

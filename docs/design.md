@@ -10,9 +10,9 @@ gives it a short prompt, one tool, a meter, and control over its own context.
 2. The model gets one tool: `bash`. It builds what else it needs from that tool.
 3. The model sets the run time of each command. Long jobs run as Herdr terminals.
 4. After each tool call, the model sees a meter: turn, context size, tokens,
-   resets and elapsed time.
-5. The model decides what stays in its context. It chooses when to reset and
-   what to carry forward.
+   cost at API rates, context actions and elapsed time.
+5. The model decides what stays in its context. It can drop single items,
+   compact the conversation, or reset to its own notes.
 6. The human side shows the same meter in Herdr.
 
 These principles help frontier models. Weaker models do better with
@@ -21,8 +21,8 @@ launcher does not enforce the model.
 
 ## Scope
 
-Freebase is a launcher, a prompt, a status line command, a hook, a reset
-command, an installer and a Herdr mod. It has no agent loop. Claude Code is the
+Freebase is a launcher, a prompt, a status line command, a hook, two context
+commands, an installer and a Herdr mod. It has no agent loop. Claude Code is the
 loop. Herdr-core supplies process control. Herdr-app supplies the view.
 
 Out of scope: a custom loop against the Messages API. That loop needs an API key
@@ -36,8 +36,10 @@ and per-token billing. Freebase uses the subscription.
 | Launcher | `lib/launch.py`, `bin/freebase`, `bin/freebase.cmd` | Starts Claude Code with the profile. |
 | Status line | `lib/status.py` | Saves the current call's usage. Shows a short meter in the pane. |
 | Meter hook | `lib/meter.py` | Computes the meter. Feeds the model and the mod. |
-| Reset command | `lib/reset.py`, `bin/freebase-reset` | Starts the reset helper. |
-| Reset helper | `lib/helper.py` | Clears the context and reseeds it from notes. |
+| Context command | `lib/context.py`, `bin/freebase-context` | Lists context items. Schedules an edit. |
+| Reset command | `lib/reset.py`, `bin/freebase-reset` | Schedules a reset or a compaction. |
+| Helper | `lib/helper.py` | Runs a scheduled reset, compaction or edit after the reply ends. |
+| Transcript | `lib/transcript.py` | Reads transcript items. Writes an edited copy as a new session. |
 | State | `lib/state.py` | Paths and atomic writes for files under `~/.freebase`. |
 | Meter mod | `mods/freebase-meter/` | Herdr-app view of every Freebase agent. |
 | Program entry | `herdr/programs.json` | Snippet that adds Freebase to the agent menu. |
@@ -61,7 +63,11 @@ claude \
 ```
 
 `bin/freebase` (Git Bash) and `bin/freebase.cmd` (Windows) call it. The
-launcher stays as the parent of `claude` and ignores Ctrl+C. Herdr shows the
+launcher stays as the parent of `claude` and ignores Ctrl+C. When `claude`
+exits and `~/.freebase/relaunch/<key>.json` names a session, the launcher
+deletes the file and starts `claude` again with `--resume <session>`. The
+relaunch keeps `--model`, `--effort` and `--permission-mode` and drops a prompt
+or session flag from the first launch. Herdr shows the
 pane as Claude: an agent's own status report sets the pane's program, not
 the foreground process.
 
@@ -151,15 +157,16 @@ expand aliases. On Windows, `bin/freebase.cmd` calls the same command line.
 
 ## Prompt
 
-[`prompt/freebase.md`](../prompt/freebase.md), about 200 words. It states:
+[`prompt/freebase.md`](../prompt/freebase.md), about 250 words. It states:
 
 - the harness runs the tool calls and decides nothing else;
 - the one tool is Bash, with a timeout per call;
 - long and parallel work runs as Herdr terminals through `hc`, and a helper
   agent is `freebase` in one;
 - the meter line follows each tool call;
-- the reset: write notes to `$FREEBASE_HANDOFF`, run `freebase-reset`, end the
-  reply;
+- each call sends the whole context again;
+- the context commands: `freebase-context show`, `freebase-context drop`,
+  `freebase-reset --compact`, `freebase-reset`;
 - a reply with no tool call ends the task.
 
 The prompt is part of the design. A change to its text is a design change.
@@ -194,7 +201,8 @@ older than 120 seconds.
 | Tokens in | Sum of input, cache read and cache creation tokens over all calls. |
 | Cached | Sum of `cache_read_input_tokens` over all calls. |
 | Tokens out | Sum of `output_tokens` over all calls. The current call adds its output so far. |
-| Resets | Count of resets in this terminal. |
+| Cost | `cost.total_cost_usd` from the status line: Claude Code's figure at API rates. Summed over the terminal's sessions. |
+| Context actions | Counts of resets, compactions and edits in this terminal. |
 | Elapsed | Now minus the launch time. |
 
 The transcript writes one assistant entry per content block. Entries of one
@@ -208,8 +216,8 @@ is `HC_TERMINAL_ID`, or `s-<session id>` outside Herdr.
 The hook never blocks a tool call. On any error it prints nothing, exits 0 and
 writes the error to `~/.freebase/logs/meter.log`.
 
-Cost is not shown. Subscription use has no per-call price. Tokens and time are
-the measures.
+Subscription use has no per-call price. The cost at API rates shows the
+relative weight of the work. Below $1 it shows three decimals.
 
 ### Model side
 
@@ -219,7 +227,7 @@ The hook prints:
 {
   "hookSpecificOutput": {
     "hookEventName": "PostToolUse",
-    "additionalContext": "[meter] turn 14 | context 61,204 / 1,000,000 | in 702,118 (cached 655,930) out 9,412 | resets 1 | 12.4 min"
+    "additionalContext": "[meter] turn 14 | context 61,204 / 1,000,000 | in 702,118 (cached 655,930) out 9,412 | $1.84 at API rates | resets 0, compacts 1, edits 2 | 12.4 min"
   }
 }
 ```
@@ -229,7 +237,7 @@ The format is fixed.
 ### Human side
 
 The status line shows a short meter at the bottom of the pane:
-`freebase | context 61k/1.0M | turn 14 | resets 1 | 12 min`.
+`freebase | context 61k/1.0M | turn 14 | $1.84 | resets 0, compacts 1, edits 2 | 12 min`.
 
 The hook writes the meter state file. The `freebase-meter` mod watches
 `~/.freebase/meter/` with `watchFolder`. It joins each file to `agents()` by
@@ -238,60 +246,101 @@ terminal ID. For each Freebase agent it shows:
 - the space and tab,
 - a context bar against the window,
 - tokens in, cached share and tokens out,
-- turns, resets and elapsed time.
+- turns, cost, context actions and elapsed time.
 
 `mod.json` sets `"place": "none"`: install does not change the layout. A
 command palette entry toggles the mod as an overlay. A layout can dock it as a
 block. A row goes away when its terminal ends. A click on a row focuses the
 agent's pane, or opens a peek for an agent with no pane.
 
-## Context reset
+## Context actions
 
-The model owns its context. Claude Code does not reload an edited transcript
-during a session. Freebase gives the model a reset instead: the model writes the
-context it wants to keep, and the harness rebuilds the conversation from it.
+The model owns its context. Each API call sends the whole context again, so a
+stale item costs on every later call. Claude Code does not reload an edited
+transcript during a session. Freebase gives the model three actions instead.
+Each one runs after the model's reply ends.
 
-### Sequence
+| Action | Command | Effect | Pane |
+| --- | --- | --- | --- |
+| Edit | `freebase-context drop 3-9 12 --note TEXT` | Removes items. TEXT takes their place. The rest stays word for word. | Restarts. Same terminal. |
+| Compact | `freebase-reset --compact TEXT` | Claude Code summarizes the conversation. TEXT says what the summary keeps. | Stays. |
+| Reset | `freebase-reset` | Clears the conversation. The next one starts from `$FREEBASE_HANDOFF`. | Clears. |
 
-1. The model writes its notes to `$FREEBASE_HANDOFF`.
-2. The model runs `freebase-reset` and ends its reply.
-3. `freebase-reset` checks that the notes file is not empty. It starts a helper
-   terminal:
-   `hc run --bg --no-parent --rm --name fbreset-<terminal> -- python -I lib/helper.py <terminal> <handoff>`.
-   It returns at once. The model's turn ends.
-4. The helper runs `hc wait <terminal> --timeout 600`. It continues when the
+`freebase-context show` lists the items with an estimate of their size. An
+item is one user message, or one assistant API call with the tool results that
+answer it. An edit removes whole items, so a tool call never loses its result.
+The entries of the reply in progress are not on disk yet, so `show` does not
+list them.
+
+### Shared sequence
+
+1. The model runs the command. The command checks its input, writes any
+   request file, and starts a helper terminal:
+   `hc run --bg --no-parent --rm --name fbreset-<terminal> -- python -I lib/helper.py <terminal> <mode> <arg>`.
+2. The model ends its reply.
+3. The helper runs `hc wait <terminal> --timeout 600`. It continues when the
    agent status is `done` or `idle`.
-5. The helper copies the notes to
-   `~/.freebase/handoff/archive/<terminal>-<N>.md` and increments the reset
-   count in the meter state.
-6. The helper runs `hc send <terminal> "/clear"`. The call returns after about
-   5 seconds, when the screen settles. Claude Code starts a new session in the
-   same pane.
-7. The helper runs `hc send <terminal> "<seed>"` at once. The seed is:
-   `Context reset N. Your notes are in $FREEBASE_HANDOFF. Continue the task.`
-   No `hc wait` comes between steps 6 and 7. `/clear` starts no turn, so a
-   wait there blocks until its timeout.
+4. The helper runs the mode below, counts the action in the meter file, and
+   sends a seed message that names the action.
 
 The helper removes `HC_TERMINAL_ID` and `HC_TERMINAL_SOCKET` from the
 environment of each `hc send`. With them set, herdr-core treats the send as a
 message from another terminal and wraps it: `<hc from="t17">/clear</hc>`.
-Claude Code reads the wrapped text as a chat message, not a command. Without
-them, the text arrives as typed input.
+Claude Code reads the wrapped text as a chat message, not a command.
 
-The pane, terminal ID, labels and Herdr status stay the same. Only the Claude
-session ID changes.
+### Edit
+
+1. `freebase-context drop` writes `~/.freebase/edit/<key>.json`: the transcript
+   path, the item numbers and the note.
+2. The helper reads the transcript and removes the entries of the dropped
+   items. Each kept entry whose parent was removed links to its nearest kept
+   ancestor. With a note, a user entry `[context note] TEXT` takes the place of
+   the first removed item. Attachments (instructions, environment) stay.
+3. The helper writes the result under a new session ID, next to the original.
+   The original stays.
+4. The helper sets the meter offset of the new session to the end of the new
+   file. The new file repeats the usage of the kept calls; the meter counts
+   only later calls.
+5. The helper writes `~/.freebase/relaunch/<key>.json` and sends `/exit`.
+6. The launcher sees the file and starts `claude --resume <new session>`.
+7. The helper waits for an `idle` status newer than the `/exit`, then sends
+   `Context edited (N): removed items .... Continue the task.`
+
+### Compact
+
+1. The helper sends `/compact TEXT`. Claude Code summarizes the conversation
+   and writes a `compact_boundary` entry with trigger `manual`.
+2. The helper waits for an `idle` status newer than the send, then sends
+   `Context compacted (N). Continue the task.`
+
+Automatic compaction stays off. A compaction runs only when the model asks.
+
+### Reset
+
+1. The helper copies the notes to
+   `~/.freebase/handoff/archive/<terminal>-<N>.md`.
+2. The helper sends `/clear`. The call returns after about 5 seconds, when the
+   screen settles. Claude Code starts a new session in the same pane.
+3. The helper sends the seed at once:
+   `Context reset N. Your notes are in $FREEBASE_HANDOFF. Continue the task.`
+   No wait comes between `/clear` and the seed. `/clear` starts no turn, so a
+   wait there blocks until its timeout.
 
 ### Failure handling
 
-- `freebase-reset` refuses outside a Herdr terminal and with an empty notes
-  file. It exits non-zero and the model sees the reason.
+- The commands refuse outside a Herdr terminal. `freebase-reset` refuses an
+  empty notes file. `freebase-context drop` refuses item numbers out of range.
+  Each exits non-zero and the model sees the reason.
 - If the agent is not `done` or `idle` after 10 minutes, the helper exits. It
   sends nothing.
-- If the notes file is empty when the helper runs, the helper does not clear.
-  It sends `Reset refused: <handoff> is empty.` to the terminal.
+- If an edit fails, the helper sends `Edit refused: <reason>` and the session
+  continues unchanged.
+- If no `idle` status follows a compaction or a relaunch, the helper logs it
+  and sends no seed.
 - The helper writes every `hc` call and its result to
   `~/.freebase/logs/reset.log`.
-- The archive keeps every handoff. A bad handoff can be read back.
+- The archive keeps every reset handoff. An edit keeps the original
+  transcript.
 
 ## Long jobs and helpers
 
@@ -308,6 +357,8 @@ freebase/
   bin/
     freebase
     freebase.cmd
+    freebase-context
+    freebase-context.cmd
     freebase-reset
     freebase-reset.cmd
   bench/
@@ -321,12 +372,14 @@ freebase/
     programs.json
   install.py
   lib/
+    context.py
     helper.py
     launch.py
     meter.py
     reset.py
     state.py
     status.py
+    transcript.py
   mods/
     freebase-meter/
       main.js
@@ -366,6 +419,11 @@ components.
 | Built reset, triggered by the model. | Pass. Notes read back, turn count carried over, `resets 1`, archive written. |
 | Meter mod in a live Herdr window. | Pass. Row values match the meter file. |
 | `freebase` started inside a Freebase session with no terminal ID. | Fail, then fixed. It inherited the parent's `FREEBASE_HANDOFF`. The launcher now removes it. |
+| `claude --resume` on a transcript with one turn removed and the chain relinked. | Pass. The session knew only the kept codeword. |
+| The same, with a `[context note]` user entry in place of the removed turn. | Pass. The session used the note. |
+| Built edit, run by the model: `freebase-context drop 1-3 --note ...`. | Pass. `/exit`, relaunch with `--resume`, seed. The session used the note and no longer saw the removed output. Meter: `edits 1`, turn count kept. |
+| Built compaction, run by the model: `freebase-reset --compact ...`. | Pass. `compact_boundary` with trigger `manual`. The session kept what the text named. Meter: `compacts 1`. |
+| Cost from the status line `cost.total_cost_usd`. | Pass. Matches Claude Code's own figure. |
 | Side-by-side runs, five tasks, Opus. | Same scores. Freebase: 4.2 to 10.2 times fewer input tokens. See [runs/summary.md](runs/summary.md). |
 
 ## Acceptance checks
@@ -376,6 +434,7 @@ components.
 | One meter line follows each tool call. The context figure matches `/context`. | Pass. |
 | The mod row matches the meter line. | Pass. |
 | A reset carries over the turn count and elapsed time. The archive holds the notes. | Pass. |
+| An edit and a compaction keep the pane, the turn count and the elapsed time. | Pass. |
 | A helper started with `hc run --bg -- freebase` shows under its parent with its own meter row. | Not run. |
 | The same task in a default Claude pane, compared on turns, tokens and time. | Pass. Five tasks. |
 

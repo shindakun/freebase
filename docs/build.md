@@ -12,6 +12,7 @@ Build steps, install and status. Design: [design.md](design.md).
 | 4 | Install script | Done. Installed on the development machine. |
 | 5 | Meter mod for herdr-app | Done. Live test passed. |
 | 6 | Side-by-side runs against the default profile | Done. Results in [runs/summary.md](runs/summary.md). |
+| 7 | Context edit, model-run compaction, cost in the meter | Done. Live test passed. |
 
 ## Step 1: prompt, launcher, program entry
 
@@ -144,6 +145,39 @@ Results: [runs/summary.md](runs/summary.md).
 Finding: a `freebase` started inside another Freebase session, with no
 terminal ID, inherited the parent's `FREEBASE_HANDOFF`. The launcher now
 removes the variable in that case. A unit test covers it.
+
+## Step 7: context actions and cost
+
+Finding: in a 98-call Freebase session, context grew from 250k to 415k tokens
+and the model never reset. A reset clears everything but the notes, and in an
+interactive pane it also clears the conversation the person sees. The cost of
+the action was too high for routine use. The meter showed running totals and
+no cost.
+
+Files:
+
+- `lib/transcript.py`: lists transcript items and writes an edited copy as a
+  new session.
+- `lib/context.py`, `bin/freebase-context`: `show` and `drop`.
+- `lib/reset.py`: adds `--compact TEXT`.
+- `lib/helper.py`: modes `reset`, `compact`, `edit`.
+- `lib/launch.py`: relaunches `claude --resume` after an edit.
+- `lib/status.py`, `lib/meter.py`: cost at API rates, counts of the three
+  actions.
+- `prompt/freebase.md`: states that each call sends the whole context again,
+  and lists the commands.
+
+Spike: a headless two-turn session, a copy with the first turn removed and the
+chain relinked, then `claude --resume` on the copy. The copy knew only the
+second codeword. A copy with a `[context note]` entry used the note.
+
+Live test, Haiku, one terminal: the model ran `freebase-context show`, then
+`freebase-context drop 1-3 --note ...`. The pane restarted on the edited
+session and the seed arrived. The model reported the codewords from the note
+and could not see the dropped output. Then the model ran
+`freebase-reset --compact ...`. The transcript gained a manual
+`compact_boundary`. The meter showed `compacts 1, edits 1` and kept the turn
+count.
 
 ## Install
 

@@ -68,10 +68,23 @@ def prepare(key: str) -> None:
     """A new launch starts a new meter. Terminal IDs are reused after a terminal is removed."""
     state.save_json(state.meter_path(key), state.new_meter(key))
     state.live_path(key).unlink(missing_ok=True)
+    state.relaunch_path(key).unlink(missing_ok=True)
     handoff = state.handoff_path(key)
     handoff.parent.mkdir(parents=True, exist_ok=True)
     # Every handoff a reset used is already in the archive.
     handoff.unlink(missing_ok=True)
+
+
+KEPT_FLAGS = ("--model", "--effort", "--permission-mode")
+
+
+def kept_flags(extra: list[str]) -> list[str]:
+    """Flags that a relaunch keeps. A prompt or a session flag from the first launch does not apply again."""
+    out = []
+    for i, a in enumerate(extra):
+        if a in KEPT_FLAGS and i + 1 < len(extra):
+            out += [a, extra[i + 1]]
+    return out
 
 
 def main(extra: list[str]) -> int:
@@ -84,7 +97,15 @@ def main(extra: list[str]) -> int:
         prepare(key)
     # Ctrl+C reaches every process on the console. Claude handles it; the launcher waits.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    return subprocess.call(argv(claude, sys.executable, extra), env=environment(key))
+    env = environment(key)
+    while True:
+        rc = subprocess.call(argv(claude, sys.executable, extra), env=env)
+        req = state.load_json(state.relaunch_path(key), None) if key else None
+        if not req or not req.get("resume"):
+            return rc
+        # A transcript edit ended the session with /exit. Resume the edited copy in the same pane.
+        state.relaunch_path(key).unlink(missing_ok=True)
+        extra = kept_flags(extra) + ["--resume", req["resume"]]
 
 
 if __name__ == "__main__":

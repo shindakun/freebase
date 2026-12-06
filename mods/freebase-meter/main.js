@@ -12,6 +12,11 @@ function short(n) {
   return String(n);
 }
 
+function money(usd) {
+  if (usd == null) return "";
+  return usd >= 1 ? `$${usd.toFixed(2)}` : `$${usd.toFixed(3)}`;
+}
+
 // Remote agents carry a "<machine>/" prefix; meter files are named by the local terminal ID.
 function localId(address) {
   return address.includes("/") ? null : address;
@@ -125,7 +130,10 @@ export default class FreebaseMeter extends View {
       .child(
         div()
           .text_color(t.dim)
-          .child(`turn ${last.turn}  resets ${meter.resets}  ${minutes} min`),
+          .child(
+            `turn ${last.turn}  ${money(last.cost)}  resets ${meter.resets ?? 0}, compacts ${meter.compacts ?? 0}, ` +
+              `edits ${meter.edits ?? 0}  ${minutes} min`,
+          ),
       );
   }
 

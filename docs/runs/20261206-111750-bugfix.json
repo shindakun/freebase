@@ -1,0 +1,55 @@
+{
+ "run": "20261206-111750",
+ "task": "bugfix",
+ "model": "opus",
+ "results": {
+  "default": {
+   "profile": "default",
+   "terminal": "t1y",
+   "folder": "~/.freebase-bench/20261206-111750/bugfix/default",
+   "outcome": "done",
+   "resets": 0,
+   "check": {
+    "pass": true,
+    "score": 15,
+    "max": 15,
+    "detail": "tests unchanged: True; OK"
+   },
+   "usage": {
+    "api_calls": 3,
+    "subagent_calls": 0,
+    "tool_calls": 3,
+    "sessions": 1,
+    "tokens_in": 135897,
+    "tokens_cached": 114202,
+    "tokens_out": 1294,
+    "peak_context": 48177,
+    "minutes": 0.26
+   }
+  },
+  "freebase": {
+   "profile": "freebase",
+   "terminal": "t1z",
+   "folder": "~/.freebase-bench/20261206-111750/bugfix/freebase",
+   "outcome": "done",
+   "resets": 0,
+   "check": {
+    "pass": true,
+    "score": 15,
+    "max": 15,
+    "detail": "tests unchanged: True; OK"
+   },
+   "usage": {
+    "api_calls": 3,
+    "subagent_calls": 0,
+    "tool_calls": 2,
+    "sessions": 1,
+    "tokens_in": 21274,
+    "tokens_cached": 17791,
+    "tokens_out": 1066,
+    "peak_context": 8262,
+    "minutes": 0.23
+   }
+  }
+ }
+}

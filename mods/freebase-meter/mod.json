@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "palette": [
+    {
+      "title": "Freebase meter",
+      "command": "mod.open",
+      "args": { "name": "freebase-meter" },
+      "words": "agents context tokens meter"
+    }
+  ]
+}

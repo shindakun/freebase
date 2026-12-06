@@ -1,0 +1,10 @@
+"""Write the app package and visible tests into a run folder. Usage: setup.py <run dir>."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import gen  # noqa: E402
+
+if __name__ == "__main__":
+    gen.write(Path(sys.argv[1]))

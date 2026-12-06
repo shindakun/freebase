@@ -1,0 +1,9 @@
+{
+  "programs": {
+    "claude-freebase": {
+      "name": "Claude (freebase)",
+      "icon": "icons/claude.svg",
+      "run": ["freebase"]
+    }
+  }
+}

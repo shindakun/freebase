@@ -1,0 +1,49 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -I tests/test_freebase.py -v
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Style
+        run: python -I scripts/check_style.py
+      - name: Pyflakes
+        run: |
+          python -m pip install --quiet pyflakes
+          python -m pyflakes lib tests scripts install.py bench
+      - name: Shell scripts
+        run: |
+          for f in bin/freebase bin/freebase-reset; do sh -n "$f"; done
+      - name: JSON
+        run: |
+          python -I -m json.tool herdr/programs.json > /dev/null
+          python -I -m json.tool mods/freebase-meter/mod.json > /dev/null
+      - name: Install dry run
+        run: python -I install.py --dry-run --app-home "$RUNNER_TEMP/herdr-app"

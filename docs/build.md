@@ -1,0 +1,170 @@
+# Freebase build
+
+Build steps, install and status. Design: [design.md](design.md).
+
+## Status
+
+| Step | Content | Status |
+| --- | --- | --- |
+| 1 | Prompt, launcher, program entry | Done. Live test passed. |
+| 2 | Meter: hook and status line | Done. Live test passed. |
+| 3 | Reset command and helper | Done. Live test passed. |
+| 4 | Install script | Done. Installed on the development machine. |
+| 5 | Meter mod for herdr-app | Done. Live test passed. |
+| 6 | Side-by-side runs against the default profile | Done. Results in [runs/summary.md](runs/summary.md). |
+
+## Step 1: prompt, launcher, program entry
+
+Files:
+
+- `prompt/freebase.md`: the system prompt.
+- `lib/launch.py`: builds the `claude` command line and the settings JSON,
+  sets `FREEBASE_HOME`, `FREEBASE_STATE`, `FREEBASE_HANDOFF` and `PATH`, writes
+  a new meter file, and runs `claude` as a child process.
+- `bin/freebase`, `bin/freebase.cmd`: call `lib/launch.py` with `python -I`.
+- `herdr/programs.json`: the Herdr agent menu entry.
+
+Live test: `hc run --bg --name fbl --cwd <folder> -- <repo>/bin/freebase.cmd --model haiku`.
+The pane reported `claude-code` status. The project `CLAUDE.md` was in context.
+`FREEBASE_HANDOFF` reached the Bash tool.
+
+## Step 2: meter
+
+Files:
+
+- `lib/status.py`: status line command. Saves the current call's usage to
+  `~/.freebase/live/<key>.json`. Prints the short meter.
+- `lib/meter.py`: `PostToolUse` hook. Totals from the transcript, plus the live
+  snapshot for the call that is not on disk yet.
+
+Finding: the transcript ends one API call early when the hook runs. The first
+build read the transcript only, and its meter lagged one call. A wait in the
+hook did not help. The status line runs before the hook with the current
+call's usage. The meter now combines the two. Details in
+[design.md](design.md#source).
+
+Live test: two tool calls showed `turn 1` and `turn 2`, context against the
+1,000,000 window. The status line showed in the pane.
+
+## Step 3: context reset
+
+Files:
+
+- `lib/reset.py`, `bin/freebase-reset`: the command the model runs. Checks the
+  notes file and starts the helper terminal.
+- `lib/helper.py`: waits for the turn to end, archives the notes, counts the
+  reset, sends `/clear`, then the seed.
+
+Live test: the model wrote a secret to `$FREEBASE_HANDOFF` and ran
+`freebase-reset`. The new session read the notes and reported the secret. Its
+meter line showed the turn count carried over and `resets 1`. The meter file
+held two sessions. The archive held `t1g-1.md`.
+
+## Step 4: install script
+
+`install.py`:
+
+1. Merges `herdr/programs.json` into `<app home>/programs.json`. Other entries
+   and keys stay. An existing file gets a timestamped backup first. A repeat
+   install with no change writes nothing.
+2. Copies `mods/freebase-meter/` to `<app home>/mods/freebase-meter/`.
+3. Prints the `PATH` entry for `bin/`. The script does not change `PATH`.
+
+`--uninstall` removes the programs entry and the mod folder. It keeps the mod
+folder if it holds files that Freebase did not install. `--dry-run` prints the
+changes and writes nothing. `--app-home` overrides the app home
+(default: `HERDR_APP_HOME`, else `~/.config/herdr-app`).
+
+```sh
+python -I install.py --dry-run
+python -I install.py
+python -I install.py --uninstall
+```
+
+## Step 5: meter mod
+
+`mods/freebase-meter/`:
+
+- `mod.json`: `"place": "none"`, so install leaves the layout alone. The
+  command palette entry "Freebase meter" toggles it as an overlay. A layout can
+  dock it as a block.
+- `main.js`: reads `~/.freebase/meter/*.json` and reloads on each change through
+  `watchFolder`. It joins each file to `agents()` by terminal ID and draws one
+  row per live Freebase agent: status dot, space and tab, terminal ID, context
+  bar against the window, tokens in with cached share, tokens out, turns,
+  resets and elapsed minutes. The bar turns to the theme's `working` color above
+  50% and `blocked` above 80%. A click focuses the agent's pane, or opens a peek
+  for an agent with no pane. A 60-second timer updates the minutes and restarts
+  the watch if the folder did not exist yet.
+
+`herdr-app check` passed on the repo copy and the installed copy. It writes
+`jsconfig.json` and `.d.ts` files into the mod folder. `.gitignore` excludes
+them.
+
+Live test: a Freebase tab ran two tool calls. The overlay showed one row with
+`5k / 1.0M`, `in 9k (75% cached) out 89` and `turn 2 resets 0`. These match the
+meter file.
+
+## Step 6: side-by-side runs
+
+Files:
+
+- `bench/run.py`: runs one task in a default Claude pane and a Freebase pane at
+  the same time, scores both, reads both transcripts, and writes a record to
+  `docs/runs/`. Run folders go to `~/.freebase-bench/<run>/<task>/<profile>`.
+- `bench/tasks/<task>/`: `task.md` (the first message), `seed/` (starting
+  files), `setup.py` (generated files), `check.py` (the score).
+  `feature/reference.py` validates the hidden tests. `longspec/gen.py` and
+  `repairs/gen.py` generate the task and its reference answers.
+
+```sh
+python -I bench/run.py bugfix --model opus
+python -I bench/run.py repairs --model opus --timeout-min 120 --approve
+```
+
+The runner answers the folder trust dialog. It waits until each session is
+done and stays done for 20 seconds; a Freebase reset makes a session work
+again. It ends a session at the first `blocked` state. With `--approve` it
+answers permission prompts with Enter and counts them. The record holds API
+calls, tool calls, tokens, peak context, compactions, Freebase resets, minutes,
+and a flag for any session that read the task source under `bench/tasks`.
+
+Tasks:
+
+| Task | Work |
+| --- | --- |
+| bugfix | Fix four functions against 15 visible tests. |
+| feature | Build a config parser from a spec; 19 hidden tests. |
+| logs | Summarize a 16.5 MB log; 4 keys against a reference parse. |
+| longspec | Build a pricing engine from a 140-chapter spec; 300 hidden orders. |
+| repairs | Fix 80 bugs in 40 modules; hidden tests per module. |
+
+Results: [runs/summary.md](runs/summary.md).
+
+Finding: a `freebase` started inside another Freebase session, with no
+terminal ID, inherited the parent's `FREEBASE_HANDOFF`. The launcher now
+removes the variable in that case. A unit test covers it.
+
+## Install
+
+1. `python -I install.py`.
+2. Add `<repo>/bin` to the user `PATH`.
+3. Restart Herdr. "Claude (freebase)" shows in the agent menu. "Freebase
+   meter" shows in the command palette.
+
+## Test commands
+
+```sh
+python -I tests/test_freebase.py
+python -I scripts/check_style.py
+uvx pyflakes lib tests scripts install.py bench
+herdr-app check mods/freebase-meter
+```
+
+Live checks use `hc`. A send from inside a Herdr terminal needs the sender
+variables removed, or it arrives wrapped in `<hc from>`:
+
+```sh
+export MSYS_NO_PATHCONV=1
+env -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET hc send <terminal> "text"
+```

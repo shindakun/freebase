@@ -2,9 +2,9 @@
 
 A module scores when all 10 of its functions match the correct source on every hidden input.
 """
-import importlib.util
 import json
 import sys
+import types
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -24,9 +24,11 @@ gen = _load_gen()
 
 
 def load(path: Path):
-    spec = importlib.util.spec_from_file_location(f"repairs_{path.stem}", path)
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
+    """Compile the source text. The import system can reuse a stale .pyc when an edit keeps the size
+    and the modification second."""
+    m = types.ModuleType(f"repairs_{path.stem}")
+    m.__file__ = str(path)
+    exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), m.__dict__)
     return m
 
 

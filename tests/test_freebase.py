@@ -338,6 +338,16 @@ class BenchTaskTest(StateDir):
             (self.dir / "app" / f"{mod['name']}.py").write_text(m.gen.module_source(fixed), encoding="utf-8")
         self.assertTrue(m.main(self.dir)["pass"])
 
+    def test_check_ignores_stale_bytecode(self) -> None:
+        import py_compile
+        src = self.dir / "mod.py"
+        src.write_text("def f():\n    return 1\n", encoding="utf-8")
+        py_compile.compile(str(src), doraise=True)
+        stat = src.stat()
+        src.write_text("def f():\n    return 2\n", encoding="utf-8")  # same size
+        os.utime(src, ns=(stat.st_atime_ns, stat.st_mtime_ns))  # same modification time
+        self.assertEqual(self.check("repairs").load(src).f(), 2)
+
     def test_logs_reference_report_passes(self) -> None:
         task = LIB.parent / "bench" / "tasks" / "logs"
         spec = importlib.util.spec_from_file_location("logs_setup", task / "setup.py")

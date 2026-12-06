@@ -1,16 +1,18 @@
 """Score the feature task with hidden tests. Usage: check.py <run dir>. Prints one JSON object."""
-import importlib.util
 import json
 import os
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 
 def module(run: Path):
-    spec = importlib.util.spec_from_file_location("cfgparse_under_test", run / "cfgparse.py")
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
+    """Compile the source text. The import system can reuse a stale .pyc."""
+    path = run / "cfgparse.py"
+    m = types.ModuleType("cfgparse_under_test")
+    m.__file__ = str(path)
+    exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), m.__dict__)
     return m
 
 

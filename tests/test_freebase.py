@@ -256,6 +256,18 @@ class LaunchTest(StateDir):
             self.assertIn(f"/../lib/{script}".encode(), (bin_dir / name).read_bytes())
             self.assertTrue((LIB / script).is_file())
 
+    @unittest.skipIf(os.name == "nt", "POSIX signal inheritance")
+    def test_child_gets_default_sigint(self) -> None:
+        import signal
+        probe = [sys.executable, "-I", "-c", "import signal; print(signal.getsignal(signal.SIGINT) == signal.SIG_IGN)"]
+        old = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        try:
+            ignored = subprocess.run(probe, capture_output=True, text=True).stdout.strip()
+            restored = subprocess.run(probe, capture_output=True, text=True, **launch.child_options()).stdout.strip()
+        finally:
+            signal.signal(signal.SIGINT, old)
+        self.assertEqual((ignored, restored), ("True", "False"))
+
     def test_environment(self) -> None:
         env = launch.environment("t4")
         self.assertTrue(env["FREEBASE_HANDOFF"].endswith("handoff/t4.md"))

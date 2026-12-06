@@ -87,6 +87,13 @@ def kept_flags(extra: list[str]) -> list[str]:
     return out
 
 
+def child_options() -> dict:
+    """On POSIX a child inherits an ignored SIGINT. Claude and its tools must get the default back."""
+    if os.name == "nt":
+        return {}
+    return {"preexec_fn": lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)}
+
+
 def main(extra: list[str]) -> int:
     claude = shutil.which("claude")
     if not claude:
@@ -99,7 +106,7 @@ def main(extra: list[str]) -> int:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     env = environment(key)
     while True:
-        rc = subprocess.call(argv(claude, sys.executable, extra), env=env)
+        rc = subprocess.call(argv(claude, sys.executable, extra), env=env, **child_options())
         req = state.load_json(state.relaunch_path(key), None) if key else None
         if not req or not req.get("resume"):
             return rc

@@ -2,7 +2,7 @@
 
 State lives in FREEBASE_STATE (default ~/.freebase):
 
-    config.json             context window fallback per model
+    config.json             context budget and context window fallback per model
     meter/<key>.json        meter totals for one terminal
     live/<key>.json         the current API call, from the status line
     handoff/<key>.md        notes the model keeps across a reset
@@ -88,6 +88,18 @@ def context_window(model: str | None) -> int | None:
         return None
     cfg = load_json(root() / "config.json", {})
     return (cfg.get("context_windows") or {}).get(model)
+
+
+DEFAULT_BUDGET = 80_000
+
+
+def budget() -> int:
+    """Context size at which the meter tells the model to act on its context."""
+    raw = os.environ.get("FREEBASE_BUDGET") or load_json(root() / "config.json", {}).get("budget")
+    try:
+        return int(raw) if raw else DEFAULT_BUDGET
+    except (TypeError, ValueError):
+        return DEFAULT_BUDGET
 
 
 def sender_free_env() -> dict[str, str]:

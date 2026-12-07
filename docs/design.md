@@ -206,6 +206,7 @@ older than 120 seconds.
 | Turn | Distinct assistant `message.id` values in this terminal's sessions, plus the current call. |
 | Context | `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` of the current call. |
 | Window | `context_window_size` from the status line. Fallback: `context_windows[model]` in `~/.freebase/config.json`. |
+| Budget | `FREEBASE_BUDGET`, else `budget` in `~/.freebase/config.json`, else 80,000. Above it, the meter shows `OVER BUDGET` and the status line shows `over budget`. |
 | Tokens in | Sum of input, cache read and cache creation tokens over all calls. |
 | Cached | Sum of `cache_read_input_tokens` over all calls. |
 | Tokens out | Sum of `output_tokens` over all calls. The current call adds its output so far. |
@@ -235,7 +236,7 @@ The hook prints:
 {
   "hookSpecificOutput": {
     "hookEventName": "PostToolUse",
-    "additionalContext": "[meter] turn 14 | context 61,204 / 1,000,000 | in 702,118 (cached 655,930) out 9,412 | $1.84 at API rates | resets 0, compacts 1, edits 2 | 12.4 min"
+    "additionalContext": "[meter] turn 14 | context 61,204 / 1,000,000 (budget 80,000) | in 702,118 (cached 655,930) out 9,412 | $1.84 at API rates | resets 0, compacts 1, edits 2 | 12.4 min"
   }
 }
 ```

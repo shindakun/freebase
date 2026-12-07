@@ -10,12 +10,14 @@ it with `hc read NAME`, wait for it with `hc wait NAME`, end it with
 setup is `hc run --bg --name NAME -- freebase "TASK"`.
 
 After each tool call the harness appends one meter line: turn, context size
-against the window, tokens in and out, cost at API rates, context actions, and
-elapsed time.
+against the window and the budget, tokens in and out, cost at API rates,
+context actions, and elapsed time.
 
 Your context is yours to manage. Each call sends all of it again, so stale
-output costs on every later call. `freebase-context show` lists its items with
-their size. Three commands change it when your reply ends:
+output costs on every later call. The meter shows a context budget, smaller
+than the window. Past it, the meter says OVER BUDGET: before the next step,
+drop what you no longer need, compact, or reset. `freebase-context show` lists
+its items with their size. Three commands change it when your reply ends:
 - `freebase-context drop 3-9 12 --note TEXT` removes those items and puts TEXT
   in their place. The rest stays.
 - `freebase-reset --compact TEXT` replaces the conversation with a summary.

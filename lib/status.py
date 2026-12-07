@@ -41,7 +41,8 @@ def text(snap: dict[str, Any], meter: dict[str, Any] | None) -> str:
     usage = snap.get("usage") or {}
     context = sum(int(usage.get(k) or 0) for k in
                   ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
-    parts = [f"freebase | context {short(context)}/{short(snap.get('window'))}"]
+    over = " over budget" if context > state.budget() else ""
+    parts = [f"freebase | context {short(context)}/{short(snap.get('window'))}{over}"]
     if meter:
         last = meter.get("last") or {}
         parts.append(f"turn {last.get('turn', 0)}")

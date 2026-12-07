@@ -197,6 +197,17 @@ Test: the next compaction of the build session. Claude Code wrote a
 after, 55 seconds. The notes message arrived after the summary. The helper
 now counts a compaction only after the boundary entry appears.
 
+## Step 8: context budget
+
+Finding: a 93-turn Freebase session on another project reached 102,407
+tokens and ran no context command. The meter showed 10% of a 1,000,000
+window. Nothing marked a point to act.
+
+Change: the meter shows a context budget next to the window. Above the
+budget, it shows `OVER BUDGET`, and the prompt tells the model to drop,
+compact or reset before its next step. `FREEBASE_BUDGET` or `budget` in
+`~/.freebase/config.json` sets it. The default is 80,000.
+
 ## Install
 
 1. `python -I install.py`.

@@ -117,7 +117,9 @@ def totals(meter: dict[str, Any], current: str, live: dict[str, Any] | None, cou
 def line(t: dict[str, Any]) -> str:
     window = f" / {t['window']:,}" if t["window"] else ""
     cost = f" | {state.money(t['cost'])} at API rates" if t.get("cost") is not None else ""
-    return (f"[meter] turn {t['turn']} | context {t['context']:,}{window} | in {t['in']:,} "
+    limit = t.get("budget")
+    over = "" if not limit else (f" (OVER BUDGET {limit:,})" if t["context"] > limit else f" (budget {limit:,})")
+    return (f"[meter] turn {t['turn']} | context {t['context']:,}{window}{over} | in {t['in']:,} "
             f"(cached {t['cached']:,}) out {t['out']:,}{cost} | resets {t['resets']}, compacts {t['compacts']}, "
             f"edits {t['edits']} | {t['minutes']:.1f} min")
 
@@ -130,6 +132,7 @@ def run(event: dict[str, Any]) -> str:
     sess = meter["sessions"].setdefault(sid, new_session())
     counted = scan(Path(event["transcript_path"]), sess, event.get("tool_use_id"))
     t = totals(meter, sid, fresh_live(key, sid), counted)
+    t["budget"] = state.budget()
     meter["last"] = {**t, "at": time.time(), "session": sid, "transcript": event["transcript_path"]}
     state.save_json(path, meter)
     return line(t)

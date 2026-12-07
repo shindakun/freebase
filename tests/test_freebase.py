@@ -89,7 +89,7 @@ class MeterTest(StateDir):
         finally:
             del os.environ["HC_TERMINAL_ID"]
         self.assertIn("turn 2 |", text)
-        self.assertIn("context 51 |", text)  # no live snapshot, no config: no window
+        self.assertIn("context 51 (budget 80,000) |", text)  # no live snapshot, no config: no window
         self.assertIn("in 152 (cached 50) out 17", text)
         saved = state.load_json(state.meter_path("t9"), {})
         self.assertEqual(saved["last"]["turn"], 2)
@@ -156,6 +156,11 @@ class StatusTest(StateDir):
         m = {"t0": time.time(), "resets": 2, "edits": 1, "last": {"turn": 9, "cost": 0.0123}}
         self.assertEqual(status.text(snap, m),
                          "freebase | context 61k/1.0M | turn 9 | $0.012 | resets 2, compacts 0, edits 1 | 0 min")
+        os.environ["FREEBASE_BUDGET"] = "60000"
+        try:
+            self.assertEqual(status.text(snap, None), "freebase | context 61k/1.0M over budget")
+        finally:
+            del os.environ["FREEBASE_BUDGET"]
 
     def test_main_writes_live_file(self) -> None:
         env = {**os.environ, "FREEBASE_STATE": self.tmp.name, "HC_TERMINAL_ID": "t5"}
@@ -538,6 +543,23 @@ class ContextActionTest(StateDir):
              "resets": 1, "compacts": 2, "edits": 3, "minutes": 1.0}
         self.assertEqual(meter.line(t), "[meter] turn 3 | context 10 / 100 | in 30 (cached 20) out 5 | "
                                         "$1.50 at API rates | resets 1, compacts 2, edits 3 | 1.0 min")
+
+    def test_meter_line_marks_budget(self) -> None:
+        t = {"turn": 3, "context": 10, "window": 100, "in": 30, "cached": 20, "out": 5,
+             "resets": 0, "compacts": 0, "edits": 0, "minutes": 1.0}
+        self.assertIn("context 10 / 100 (budget 50) |", meter.line({**t, "budget": 50}))
+        self.assertIn("context 10 / 100 (OVER BUDGET 5) |", meter.line({**t, "budget": 5}))
+
+    def test_budget_from_env_then_config(self) -> None:
+        os.environ.pop("FREEBASE_BUDGET", None)
+        self.assertEqual(state.budget(), state.DEFAULT_BUDGET)
+        state.save_json(state.root() / "config.json", {"budget": 40000})
+        self.assertEqual(state.budget(), 40000)
+        os.environ["FREEBASE_BUDGET"] = "1234"
+        try:
+            self.assertEqual(state.budget(), 1234)
+        finally:
+            del os.environ["FREEBASE_BUDGET"]
 
 
 class InstallTest(StateDir):

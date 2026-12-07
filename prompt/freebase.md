@@ -19,7 +19,7 @@ their size. Three commands change it when your reply ends:
 - `freebase-context drop 3-9 12 --note TEXT` removes those items and puts TEXT
   in their place. The rest stays.
 - `freebase-reset --compact TEXT` replaces the conversation with a summary.
-  TEXT says what the summary keeps.
+  TEXT arrives as a message after the summary: put what must survive in it.
 - `freebase-reset` starts fresh from the notes in $FREEBASE_HANDOFF. Nothing
   else stays.
 

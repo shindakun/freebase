@@ -271,7 +271,7 @@ Each one runs after the model's reply ends.
 | Action | Command | Effect | Pane |
 | --- | --- | --- | --- |
 | Edit | `freebase-context drop 3-9 12 --note TEXT` | Removes items. TEXT takes their place. The rest stays word for word. | Restarts. Same terminal. |
-| Compact | `freebase-reset --compact TEXT` | Claude Code summarizes the conversation. TEXT says what the summary keeps. | Stays. |
+| Compact | `freebase-reset --compact TEXT` | Claude Code summarizes the conversation. TEXT follows the summary word for word. | Stays. |
 | Reset | `freebase-reset` | Clears the conversation. The next one starts from `$FREEBASE_HANDOFF`. | Clears. |
 
 `freebase-context show` lists the items with an estimate of their size. An
@@ -316,10 +316,15 @@ Claude Code reads the wrapped text as a chat message, not a command.
 
 ### Compact
 
-1. The helper sends `/compact TEXT`. Claude Code summarizes the conversation
-   and writes a `compact_boundary` entry with trigger `manual`.
-2. The helper waits for an `idle` status newer than the send, then sends
-   `Context compacted (N). Continue the task.`
+1. The helper sends a short, fixed `/compact` instruction. Claude Code reads a
+   long pasted line as a chat message, not as a slash command: a
+   2,100-character `/compact` arrived as a message.
+2. Claude Code summarizes the conversation and writes a `compact_boundary`
+   entry with trigger `manual`.
+3. The helper waits for an `idle` status newer than the send, then sends
+   `Context compacted (N). Your notes from before the compaction: TEXT
+   Continue the task.` TEXT reaches the new context word for word, at any
+   length.
 
 Automatic compaction stays off. A compaction runs only when the model asks.
 

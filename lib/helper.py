@@ -88,16 +88,22 @@ def do_reset(term: str, handoff: str, call: Hc) -> int:
     return 0 if call("send", term, seed(n, handoff)).returncode == 0 else 1
 
 
+# Claude Code reads a long pasted line as a message, not as a slash command. The command stays short and
+# fixed; the model's text follows as an ordinary message after the summary.
+COMPACT = "/compact Keep the task, its current state, decisions, open items and the user's instructions."
+
+
 def do_compact(term: str, keep: str, call: Hc, sleep=time.sleep) -> int:
     meter, n = count(term, "compacts")
     state.save_json(state.meter_path(term), meter)
     sent_ms = int(time.time() * 1000)
-    if call("send", term, f"/compact {keep}").returncode != 0:
+    if call("send", term, COMPACT).returncode != 0:
         return 1
     if not wait_idle(term, call, sent_ms, WAIT_S, sleep):
         state.log("reset", f"{term} compact {n}: no idle status after {WAIT_S}s; no seed sent")
         return 1
-    return 0 if call("send", term, f"Context compacted ({n}). Continue the task.").returncode == 0 else 1
+    text = f"Context compacted ({n}). Your notes from before the compaction: {keep} Continue the task."
+    return 0 if call("send", term, text).returncode == 0 else 1
 
 
 def do_edit(term: str, request: str, call: Hc, sleep=time.sleep) -> int:

@@ -187,6 +187,11 @@ launcher now passes `--system-prompt-snapshot off`. Test: a resumed headless
 session reported the old prompt's codeword with the default and the new one
 with the flag.
 
+Finding: the first real compaction request, 2,100 characters, arrived in the
+pane as a chat message. Claude Code runs a slash command only from a short
+line. The helper now sends a fixed short `/compact` and delivers the model's
+text in the message after the summary.
+
 ## Install
 
 1. `python -I install.py`.

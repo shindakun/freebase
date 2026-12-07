@@ -53,7 +53,7 @@ uvx pyflakes lib tests scripts install.py bench
 python -I bench/run.py bugfix         # one side-by-side benchmark run
 ```
 
-CI runs the unit tests on Windows, macOS and Linux, and the style check and pyflakes
+CI runs the unit tests on Windows and Linux, and the style check and pyflakes
 on Linux.
 
 ## Documents

@@ -476,8 +476,10 @@ class ContextActionTest(StateDir):
         fake = FakeHc()
         self.assertEqual(helper.run("t3", "compact", "keep the repo state", fake, sleep=lambda _s: None), 0)
         sends = [c for c in fake.calls if c[0] == "send"]
-        self.assertEqual(sends[0], ("send", "t3", "/compact keep the repo state"))
+        self.assertEqual(sends[0], ("send", "t3", helper.COMPACT))
+        self.assertLess(len(helper.COMPACT), 200)
         self.assertIn("Context compacted (1)", sends[1][2])
+        self.assertIn("keep the repo state", sends[1][2])
         self.assertEqual(state.load_json(state.meter_path("t3"), {})["compacts"], 1)
 
     def test_edit_writes_session_relaunch_and_offset(self) -> None:

@@ -93,15 +93,34 @@ def do_reset(term: str, handoff: str, call: Hc) -> int:
 COMPACT = "/compact Keep the task, its current state, decisions, open items and the user's instructions."
 
 
+def compacted_since(path: Path | None, offset: int) -> bool:
+    """True when the transcript gained a compact_boundary entry after offset."""
+    if not path:
+        return False
+    try:
+        with open(path, "rb") as f:
+            f.seek(offset)
+            return b'"compact_boundary"' in f.read()
+    except OSError:
+        return False
+
+
 def do_compact(term: str, keep: str, call: Hc, sleep=time.sleep) -> int:
-    meter, n = count(term, "compacts")
-    state.save_json(state.meter_path(term), meter)
+    last = state.load_json(state.meter_path(term), {}).get("last") or {}
+    path = Path(last["transcript"]) if last.get("transcript") else None
+    offset = path.stat().st_size if path and path.exists() else 0
     sent_ms = int(time.time() * 1000)
     if call("send", term, COMPACT).returncode != 0:
         return 1
     if not wait_idle(term, call, sent_ms, WAIT_S, sleep):
-        state.log("reset", f"{term} compact {n}: no idle status after {WAIT_S}s; no seed sent")
+        state.log("reset", f"{term} compact: no idle status after {WAIT_S}s; no seed sent")
         return 1
+    if not compacted_since(path, offset):
+        state.log("reset", f"{term} compact: no compact_boundary in {path}")
+        call("send", term, f"Compaction failed. Your notes: {keep} Continue the task.")
+        return 1
+    meter, n = count(term, "compacts")
+    state.save_json(state.meter_path(term), meter)
     text = f"Context compacted ({n}). Your notes from before the compaction: {keep} Continue the task."
     return 0 if call("send", term, text).returncode == 0 else 1
 

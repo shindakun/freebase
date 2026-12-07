@@ -472,9 +472,34 @@ class TranscriptTest(StateDir):
 
 
 class ContextActionTest(StateDir):
-    def test_compact_sends_instructions_then_seed(self) -> None:
+    def compact_setup(self, works: bool) -> FakeHc:
+        log = self.dir / "s.jsonl"
+        log.write_text('{"type": "user"}' + chr(10), encoding="utf-8")
+        state.save_json(state.meter_path("t3"), {"compacts": 0, "last": {"transcript": str(log)}})
         fake = FakeHc()
-        self.assertEqual(helper.run("t3", "compact", "keep the repo state", fake, sleep=lambda _s: None), 0)
+        plain = fake.__call__
+
+        def call(*args: str) -> subprocess.CompletedProcess:
+            if works and args[:3] == ("send", "t3", helper.COMPACT):
+                with open(log, "a", encoding="utf-8") as f:
+                    f.write('{"type": "system", "subtype": "compact_boundary"}' + chr(10))
+            return plain(*args)
+        fake.__call__ = call
+        return fake
+
+    def test_compact_failure_is_not_counted(self) -> None:
+        fake = self.compact_setup(works=False)
+        self.assertEqual(helper.run("t3", "compact", "keep it", lambda *a: fake.__call__(*a),
+                                    sleep=lambda _s: None), 1)
+        sends = [c for c in fake.calls if c[0] == "send"]
+        self.assertIn("Compaction failed", sends[1][2])
+        self.assertIn("keep it", sends[1][2])
+        self.assertEqual(state.load_json(state.meter_path("t3"), {})["compacts"], 0)
+
+    def test_compact_sends_instructions_then_seed(self) -> None:
+        fake = self.compact_setup(works=True)
+        self.assertEqual(helper.run("t3", "compact", "keep the repo state", lambda *a: fake.__call__(*a),
+                                    sleep=lambda _s: None), 0)
         sends = [c for c in fake.calls if c[0] == "send"]
         self.assertEqual(sends[0], ("send", "t3", helper.COMPACT))
         self.assertLess(len(helper.COMPACT), 200)

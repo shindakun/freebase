@@ -321,7 +321,10 @@ Claude Code reads the wrapped text as a chat message, not a command.
    2,100-character `/compact` arrived as a message.
 2. Claude Code summarizes the conversation and writes a `compact_boundary`
    entry with trigger `manual`.
-3. The helper waits for an `idle` status newer than the send, then sends
+3. The helper waits for an `idle` status newer than the send. It checks the
+   transcript for a new `compact_boundary` entry and counts the compaction
+   in the meter only then.
+4. The helper sends
    `Context compacted (N). Your notes from before the compaction: TEXT
    Continue the task.` TEXT reaches the new context word for word, at any
    length.
@@ -350,6 +353,8 @@ Automatic compaction stays off. A compaction runs only when the model asks.
   continues unchanged.
 - If no `idle` status follows a compaction or a relaunch, the helper logs it
   and sends no seed.
+- If no new `compact_boundary` entry follows the `/compact`, the helper sends
+  `Compaction failed. Your notes: TEXT` and does not count it.
 - The helper writes every `hc` call and its result to
   `~/.freebase/logs/reset.log`.
 - The archive keeps every reset handoff. An edit keeps the original

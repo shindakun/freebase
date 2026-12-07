@@ -192,6 +192,11 @@ pane as a chat message. Claude Code runs a slash command only from a short
 line. The helper now sends a fixed short `/compact` and delivers the model's
 text in the message after the summary.
 
+Test: the next compaction of the build session. Claude Code wrote a
+`compact_boundary` entry with trigger `manual`: 413,825 tokens before, 4,539
+after, 55 seconds. The notes message arrived after the summary. The helper
+now counts a compaction only after the boundary entry appears.
+
 ## Install
 
 1. `python -I install.py`.

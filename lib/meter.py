@@ -110,7 +110,8 @@ def totals(meter: dict[str, Any], current: str, live: dict[str, Any] | None, cou
             t["in"] += context
             t["cached"] += read
             t["out"] += out  # output so far; the transcript holds the final count on the next call
-    t["window"] = t["window"] or state.context_window(t["model"])
+    # Without a fresh snapshot, keep the window of the last line shown.
+    t["window"] = t["window"] or (meter.get("last") or {}).get("window") or state.context_window(t["model"])
     return t
 
 

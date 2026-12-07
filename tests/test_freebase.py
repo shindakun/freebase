@@ -544,6 +544,12 @@ class ContextActionTest(StateDir):
         self.assertEqual(meter.line(t), "[meter] turn 3 | context 10 / 100 | in 30 (cached 20) out 5 | "
                                         "$1.50 at API rates | resets 1, compacts 2, edits 3 | 1.0 min")
 
+    def test_window_falls_back_to_last_line(self) -> None:
+        m = state.new_meter("t9")
+        m["last"] = {"window": 1_000_000}
+        m["sessions"]["S"] = meter.new_session()
+        self.assertEqual(meter.totals(m, "S", None, False)["window"], 1_000_000)
+
     def test_meter_line_marks_budget(self) -> None:
         t = {"turn": 3, "context": 10, "window": 100, "in": 30, "cached": 20, "out": 5,
              "resets": 0, "compacts": 0, "edits": 0, "minutes": 1.0}

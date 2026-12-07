@@ -32,7 +32,7 @@ and per-token billing. Freebase uses the subscription.
 
 | Component | Path | Role |
 | --- | --- | --- |
-| Prompt | `prompt/freebase.md` | The system prompt, about 200 words. |
+| Prompt | `prompt/freebase.md` | The system prompt, about 300 words. |
 | Launcher | `lib/launch.py`, `bin/freebase`, `bin/freebase.cmd` | Starts Claude Code with the profile. |
 | Status line | `lib/status.py` | Saves the current call's usage. Shows a short meter in the pane. |
 | Meter hook | `lib/meter.py` | Computes the meter. Feeds the model and the mod. |
@@ -165,7 +165,7 @@ expand aliases. On Windows, `bin/freebase.cmd` calls the same command line.
 
 ## Prompt
 
-[`prompt/freebase.md`](../prompt/freebase.md), about 250 words. It states:
+[`prompt/freebase.md`](../prompt/freebase.md), about 300 words. It states:
 
 - the harness runs the tool calls and decides nothing else;
 - the one tool is Bash, with a timeout per call;
@@ -205,7 +205,7 @@ older than 120 seconds.
 | --- | --- |
 | Turn | Distinct assistant `message.id` values in this terminal's sessions, plus the current call. |
 | Context | `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` of the current call. |
-| Window | `context_window_size` from the status line. Fallback: `context_windows[model]` in `~/.freebase/config.json`. |
+| Window | `context_window_size` from the status line. Fallback: the window of the last meter line, then `context_windows[model]` in `~/.freebase/config.json`. |
 | Budget | `FREEBASE_BUDGET`, else `budget` in `~/.freebase/config.json`, else 80,000. Above it, the meter shows `OVER BUDGET` and the status line shows `over budget`. |
 | Tokens in | Sum of input, cache read and cache creation tokens over all calls. |
 | Cached | Sum of `cache_read_input_tokens` over all calls. |

@@ -227,6 +227,7 @@ class HelperTest(StateDir):
 class LaunchTest(StateDir):
     def test_argv_profile(self) -> None:
         a = launch.argv("claude", sys.executable, ["-p", "hi"])
+        self.assertEqual(a[a.index("--system-prompt-snapshot") + 1], "off")
         i = a.index("--tools")
         self.assertEqual(a[i + 1:i + 3], ["Bash", "--strict-mcp-config"])
         self.assertEqual(a[-2:], ["-p", "hi"])

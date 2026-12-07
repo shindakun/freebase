@@ -44,6 +44,9 @@ def argv(claude: str, python: str, extra: list[str]) -> list[str]:
     return [
         claude,
         "--system-prompt-file", (HOME / "prompt" / "freebase.md").as_posix(),
+        # The default snapshot keeps a conversation's first system prompt on every resume, so a session
+        # started elsewhere, or before a prompt change, would never get the current prompt.
+        "--system-prompt-snapshot", "off",
         "--tools", "Bash",
         "--strict-mcp-config",
         "--settings", json.dumps(settings(python)),

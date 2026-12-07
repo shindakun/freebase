@@ -56,6 +56,7 @@ folder from replacing a standard module. Each script puts its own folder on
 ```sh
 claude \
   --system-prompt-file "$FREEBASE_HOME/prompt/freebase.md" \
+  --system-prompt-snapshot off \
   --tools Bash \
   --strict-mcp-config \
   --settings '<settings JSON>' \
@@ -74,6 +75,11 @@ pane as Claude: an agent's own status report sets the pane's program, not
 the foreground process.
 
 - `--system-prompt-file` replaces the default system prompt.
+- `--system-prompt-snapshot off` sends the current prompt file on every
+  request. With the default (`on`), Claude Code records a conversation's first
+  system prompt and sends that record on every resume until a compaction. A
+  session started in a default pane and continued with `freebase -c` kept the
+  default prompt.
 - `--tools Bash` removes every other built-in tool. `--tools` takes a list of
   values. A bare argument after it becomes a tool name, not a prompt. Another
   flag or `--` must follow it.
@@ -427,6 +433,7 @@ components.
 | The same, with a `[context note]` user entry in place of the removed turn. | Pass. The session used the note. |
 | Built edit, run by the model: `freebase-context drop 1-3 --note ...`. | Pass. `/exit`, relaunch with `--resume`, seed. The session used the note and no longer saw the removed output. Meter: `edits 1`, turn count kept. |
 | Built compaction, run by the model: `freebase-reset --compact ...`. | Pass. `compact_boundary` with trigger `manual`. The session kept what the text named. Meter: `compacts 1`. |
+| Resume with a different `--system-prompt-file`. | Default snapshot: the old prompt. `--system-prompt-snapshot off`: the new prompt. |
 | Cost from the status line `cost.total_cost_usd`. | Pass. Matches Claude Code's own figure. |
 | Side-by-side runs, five tasks, Opus. | Same scores. Freebase: 4.2 to 10.2 times fewer input tokens. See [runs/summary.md](runs/summary.md). |
 

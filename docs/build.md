@@ -180,6 +180,13 @@ and could not see the dropped output. Then the model ran
 `compact_boundary`. The meter showed `compacts 1, edits 1` and kept the turn
 count.
 
+Finding: `claude --resume` and `-c` send the system prompt recorded on the
+conversation's first request, until a compaction. A session continued with
+`freebase -c` kept its old prompt and never saw the context commands. The
+launcher now passes `--system-prompt-snapshot off`. Test: a resumed headless
+session reported the old prompt's codeword with the default and the new one
+with the flag.
+
 ## Install
 
 1. `python -I install.py`.

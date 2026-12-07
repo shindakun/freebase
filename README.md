@@ -21,14 +21,15 @@ to 10 times fewer input tokens. See
 
 ## Requirements
 
-- Windows 11 with Git for Windows (Git Bash)
+- Windows 11 with Git for Windows (Git Bash), macOS, or Linux
 - Claude Code 2.1.337 or later, signed in
 - Herdr with herdr-core (`hc`) 0.1.23 or later
-- Python 3.10 or later as `python` on `PATH`
+- Python 3.10 or later as `python` or `python3` on `PATH`
 
 ## Use
 
-Run `python -I install.py`, put `bin/` on `PATH`, then:
+Run `python -I install.py` (`python3` on macOS and Linux), put `bin/` on
+`PATH`, then:
 
 ```sh
 freebase                    # interactive session in this folder
@@ -47,12 +48,12 @@ handoff archive, logs.
 
 ```sh
 python -I tests/test_freebase.py      # unit tests, offline
-python -I scripts/check_style.py      # no em dashes, line length, final newline
+python -I scripts/check_style.py      # line length, final newline
 uvx pyflakes lib tests scripts install.py bench
 python -I bench/run.py bugfix         # one side-by-side benchmark run
 ```
 
-CI runs the unit tests on Windows and Linux, and the style check and pyflakes
+CI runs the unit tests on Windows, macOS and Linux, and the style check and pyflakes
 on Linux.
 
 ## Documents

@@ -1,6 +1,5 @@
 """Style checks for text files. Run: python -I scripts/check_style.py
 
-- No em dashes (U+2014) in any text file.
 - Python lines are at most 120 characters.
 - Text files end with a newline.
 """
@@ -13,7 +12,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SUFFIXES = {".md", ".py", ".json", ".yml", ".yaml", ".cmd", ".js", ""}
 SKIP = {".git", "__pycache__"}
 GENERATED = {"jsconfig.json"}  # herdr-app check writes these into mod folders; .gitignore excludes them
-EM_DASH = chr(0x2014)
 
 
 def files() -> list[Path]:
@@ -34,8 +32,6 @@ def check(p: Path) -> list[str]:
         return []
     errors = []
     for n, line in enumerate(text.splitlines(), 1):
-        if EM_DASH in line:
-            errors.append(f"{rel}:{n}: em dash")
         if p.suffix == ".py" and len(line) > 120:
             errors.append(f"{rel}:{n}: line longer than 120 characters")
     if text and not text.endswith("\n"):

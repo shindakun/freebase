@@ -62,10 +62,12 @@ claude \
   "$@"
 ```
 
-`bin/freebase` (Git Bash) and `bin/freebase.cmd` (Windows) call it. The
-launcher stays as the parent of `claude` and ignores Ctrl+C. When `claude`
-exits and `~/.freebase/relaunch/<key>.json` names a session, the launcher
-deletes the file and starts `claude` again with `--resume <session>`. The
+`bin/freebase` (sh: Git Bash, macOS, Linux) and `bin/freebase.cmd` (Windows)
+call it. The launcher stays as the parent of `claude` and ignores Ctrl+C. On
+POSIX a child inherits an ignored signal, so `claude` starts with the default
+Ctrl+C handling restored. When `claude` exits and
+`~/.freebase/relaunch/<key>.json` names a session, the launcher deletes the
+file and starts `claude` again with `--resume <session>`. The
 relaunch keeps `--model`, `--effort` and `--permission-mode` and drops a prompt
 or session flag from the first launch. Herdr shows the
 pane as Claude: an agent's own status report sets the pane's program, not
@@ -395,6 +397,8 @@ freebase/
 ## Verified behavior
 
 Tested 2026-12-06 with Claude Code 2.1.337 and herdr-core 0.1.23 on Windows 11.
+On macOS, with the same versions, the launcher, meter, status line, edit,
+compaction and reset passed the same live tests.
 The first twelve rows used throwaway prototypes. The rest used the built
 components.
 

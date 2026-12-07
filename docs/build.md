@@ -23,6 +23,7 @@ Files:
   sets `FREEBASE_HOME`, `FREEBASE_STATE`, `FREEBASE_HANDOFF` and `PATH`, writes
   a new meter file, and runs `claude` as a child process.
 - `bin/freebase`, `bin/freebase.cmd`: call `lib/launch.py` with `python -I`.
+  `bin/freebase` uses `python3` when `python` is not on `PATH`.
 - `herdr/programs.json`: the Herdr agent menu entry.
 
 Live test: `hc run --bg --name fbl --cwd <folder> -- <repo>/bin/freebase.cmd --model haiku`.
@@ -182,7 +183,9 @@ count.
 ## Install
 
 1. `python -I install.py`.
-2. Add `<repo>/bin` to the user `PATH`.
+2. Add `<repo>/bin` to `PATH`. On Windows, use the user `PATH`. On macOS, set
+   it in the login shell profile (`~/.zprofile`): the Herdr menu launcher loads
+   the login profile.
 3. Restart Herdr. "Claude (freebase)" shows in the agent menu. "Freebase
    meter" shows in the command palette.
 
@@ -196,9 +199,9 @@ herdr-app check mods/freebase-meter
 ```
 
 Live checks use `hc`. A send from inside a Herdr terminal needs the sender
-variables removed, or it arrives wrapped in `<hc from>`:
+variables removed, or it arrives wrapped in `<hc from>`. In Git Bash, also
+set `MSYS_NO_PATHCONV=1` (see [design.md](design.md#windows-paths)):
 
 ```sh
-export MSYS_NO_PATHCONV=1
 env -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET hc send <terminal> "text"
 ```

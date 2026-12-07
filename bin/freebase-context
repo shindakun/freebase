@@ -1,2 +1,3 @@
 #!/bin/sh
-exec python -I "$(dirname "$0")/../lib/context.py" "$@"
+py=$(command -v python || command -v python3) || { echo "freebase-context: python not found" >&2; exit 127; }
+exec "$py" -I "$(dirname "$0")/../lib/context.py" "$@"

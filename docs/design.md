@@ -32,7 +32,7 @@ and per-token billing. Freebase uses the subscription.
 
 | Component | Path | Role |
 | --- | --- | --- |
-| Prompt | `prompt/freebase.md` | The system prompt, about 300 words. |
+| Prompt | `prompt/freebase.md` | The system prompt, about 350 words. |
 | Launcher | `lib/launch.py`, `bin/freebase`, `bin/freebase.cmd` | Starts Claude Code with the profile. |
 | Status line | `lib/status.py` | Saves the current call's usage. Shows a short meter in the pane. |
 | Meter hook | `lib/meter.py` | Computes the meter. Feeds the model and the mod. |
@@ -165,7 +165,7 @@ expand aliases. On Windows, `bin/freebase.cmd` calls the same command line.
 
 ## Prompt
 
-[`prompt/freebase.md`](../prompt/freebase.md), about 300 words. It states:
+[`prompt/freebase.md`](../prompt/freebase.md), about 350 words. It states:
 
 - the harness runs the tool calls and decides nothing else;
 - the one tool is Bash, with a timeout per call;
@@ -173,6 +173,10 @@ expand aliases. On Windows, `bin/freebase.cmd` calls the same command line.
   agent is `freebase` in one;
 - the meter line follows each tool call;
 - each call sends the whole context again;
+- a change to the context rewrites the cache after the changed point, so a
+  cut pays back only over later calls, and large cuts at the end of a piece of
+  work cost least;
+- the context budget, and the action due past it;
 - the context commands: `freebase-context show`, `freebase-context drop`,
   `freebase-reset --compact`, `freebase-reset`;
 - a reply with no tool call ends the task.
@@ -209,6 +213,7 @@ older than 120 seconds.
 | Budget | `FREEBASE_BUDGET`, else `budget` in `~/.freebase/config.json`, else 80,000. Above it, the meter shows `OVER BUDGET` and the status line shows `over budget`. |
 | Tokens in | Sum of input, cache read and cache creation tokens over all calls. |
 | Cached | Sum of `cache_read_input_tokens` over all calls. |
+| Written | Sum of `cache_creation_input_tokens` over all calls. A context action rewrites the cache after the changed point, so this total jumps after a drop, edit, compaction or reset. |
 | Tokens out | Sum of `output_tokens` over all calls. The current call adds its output so far. |
 | Cost | `cost.total_cost_usd` from the status line: Claude Code's figure at API rates. Summed over the terminal's sessions. |
 | Context actions | Counts of resets, compactions and edits in this terminal. |
@@ -236,7 +241,7 @@ The hook prints:
 {
   "hookSpecificOutput": {
     "hookEventName": "PostToolUse",
-    "additionalContext": "[meter] turn 14 | context 61,204 / 1,000,000 (budget 80,000) | in 702,118 (cached 655,930) out 9,412 | $1.84 at API rates | resets 0, compacts 1, edits 2 | 12.4 min"
+    "additionalContext": "[meter] turn 14 | context 61,204 / 1,000,000 (budget 80,000) | in 702,118 (cached 655,930, written 41,560) out 9,412 | $1.84 at API rates | resets 0, compacts 1, edits 2 | 12.4 min"
   }
 }
 ```

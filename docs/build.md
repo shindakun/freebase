@@ -13,6 +13,8 @@ Build steps, install and status. Design: [design.md](design.md).
 | 5 | Meter mod for herdr-app | Done. Live test passed. |
 | 6 | Side-by-side runs against the default profile | Done. Results in [runs/summary.md](runs/summary.md). |
 | 7 | Context edit, model-run compaction, cost in the meter | Done. Live test passed. |
+| 8 | Context budget | Done. Live test passed. |
+| 9 | Cost of context actions | Prompt and meter done. Long-task benchmark open. |
 
 ## Step 1: prompt, launcher, program entry
 
@@ -226,6 +228,49 @@ checked, the compaction worked: the `idle` status arrived in the same second
 as the `compact_boundary` entry, and the check ran before the entry reached
 the file. The model read `Compaction failed` and compacted again. The helper
 now checks for the entry for up to 30 seconds.
+
+## Step 9: cost of context actions
+
+The Dwarf Fortress session (terminal `t2h`) kept 2,851 calls on disk. Its
+tokens, with cache reads at 0.1 and cache writes at 1.25 times the input
+price, and output at 5 times:
+
+| Part | Tokens | Share of cost |
+| --- | --- | --- |
+| Cache reads | 129.0M | 47% |
+| Cache writes | 5.3M | 24% |
+| Output | 1.6M | 29% |
+| Uncached input | 0.006M | 0% |
+
+Findings:
+
+- The short prompt saves about 40,000 cached tokens per call. Over 2,851
+  calls that is about 114M cache-read tokens, near the 129M the session read.
+  This saving needs no action from the model.
+- A context action rewrites the cache after the changed point. The session
+  made about 100 actions. Cache writes are 24% of its cost, high for a
+  session that mostly appends.
+- A cut pays back only over later calls. A drop of 30,000 from 75,000 rewrites
+  45,000 tokens (56,000 units at 1.25) and saves 3,000 units per later call:
+  about 19 calls to break even.
+- A compaction also writes its summary as output, at 5 times the input price.
+
+Changes:
+
+- The prompt states the cost of a change and that large cuts at the end of a
+  piece of work cost least.
+- The meter shows `written`: the sum of `cache_creation_input_tokens`. The
+  total jumps after each context action, so the model sees what it cost.
+
+Open:
+
+- No long task runs on both profiles. The short benchmark tasks prove the
+  prompt saving only. A long task (several hundred calls, past the budget)
+  run with both profiles answers whether context actions pay. Compare cost,
+  cache writes and score.
+- The budget stays at 80,000. A lower budget brings more actions and more
+  cache writes. Change it only after the long task shows that actions pay.
+  Then compare runs at 40,000, 80,000 and no budget.
 
 ## Install
 

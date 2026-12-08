@@ -5,7 +5,7 @@ the decisions. The harness gives it a short prompt, one tool, a meter, and
 control of its own context. It runs on a Claude subscription. It needs no API
 key.
 
-- **Short prompt.** About 300 words. It describes the setup. It sets no rules.
+- **Short prompt.** About 350 words. It describes the setup. It sets no rules.
 - **One tool.** Bash. Long jobs and helper agents run as Herdr terminals
   through `hc`.
 - **Meter.** After each tool call the model sees one line: turn, context

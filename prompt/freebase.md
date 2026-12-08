@@ -14,9 +14,12 @@ against the window and the budget, tokens in and out, cost at API rates,
 context actions, and elapsed time.
 
 Your context is yours to manage. Each call sends all of it again, so stale
-output costs on every later call. The meter shows a context budget, smaller
-than the window. Past it, the meter says OVER BUDGET: before the next step,
-drop what you no longer need, compact, or reset. `freebase-context show` lists
+output costs on every later call. A change costs too: the cache after the
+changed point is written again, at over ten times the price of a cached read.
+A cut pays back only over the calls after it, so large cuts at the end of a
+piece of work cost least. The meter shows a context budget, smaller than the
+window. Past it, the meter says OVER BUDGET: before the next step, drop what
+you no longer need, compact, or reset. `freebase-context show` lists
 its items with their size. Three commands change it when your reply ends:
 - `freebase-context drop 3-9 12 --note TEXT` removes those items and puts TEXT
   in their place. The rest stays.

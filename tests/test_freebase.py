@@ -58,6 +58,7 @@ class MeterTest(StateDir):
         self.assertEqual(s["context"], 2 + 3837 + 146)
         self.assertEqual(s["in"], 3839 + 3985)
         self.assertEqual(s["cached"], 3837)
+        self.assertEqual(s["written"], 3837 + 146)
         self.assertEqual(s["out"], 303)
 
     def test_partial_line_waits_and_offset_resumes(self) -> None:
@@ -90,7 +91,7 @@ class MeterTest(StateDir):
             del os.environ["HC_TERMINAL_ID"]
         self.assertIn("turn 2 |", text)
         self.assertIn("context 51 (budget 80,000) |", text)  # no live snapshot, no config: no window
-        self.assertIn("in 152 (cached 50) out 17", text)
+        self.assertIn("in 152 (cached 50, written 100) out 17", text)
         saved = state.load_json(state.meter_path("t9"), {})
         self.assertEqual(saved["last"]["turn"], 2)
 
@@ -114,7 +115,7 @@ class MeterTest(StateDir):
         text = self.run_t9(assistant("a1", 1, 0, 100, 10))
         self.assertIn("turn 2 |", text)
         self.assertIn("context 4,302 / 1,000,000", text)
-        self.assertIn("in 4,403 (cached 4,000) out 26", text)
+        self.assertIn("in 4,403 (cached 4,000, written 400) out 26", text)
 
     def test_live_snapshot_skipped_when_call_is_on_disk(self) -> None:
         self.live("A", 2, 4000, 300, 16)
@@ -553,7 +554,7 @@ class ContextActionTest(StateDir):
     def test_meter_line_has_cost_and_actions(self) -> None:
         t = {"turn": 3, "context": 10, "window": 100, "in": 30, "cached": 20, "out": 5, "cost": 1.5,
              "resets": 1, "compacts": 2, "edits": 3, "minutes": 1.0}
-        self.assertEqual(meter.line(t), "[meter] turn 3 | context 10 / 100 | in 30 (cached 20) out 5 | "
+        self.assertEqual(meter.line(t), "[meter] turn 3 | context 10 / 100 | in 30 (cached 20, written 0) out 5 | "
                                         "$1.50 at API rates | resets 1, compacts 2, edits 3 | 1.0 min")
 
     def test_window_falls_back_to_last_line(self) -> None:

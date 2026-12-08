@@ -26,15 +26,16 @@ LIVE_MAX_AGE_S = 120.0
 
 
 def new_session() -> dict[str, Any]:
-    return {"offset": 0, "recent": [], "calls": 0, "in": 0, "cached": 0, "out": 0, "context": 0, "model": None}
+    return {"offset": 0, "recent": [], "calls": 0, "in": 0, "cached": 0, "written": 0, "out": 0, "context": 0,
+            "model": None}
 
 
-def usage_parts(usage: dict[str, Any]) -> tuple[int, int, int]:
-    """(context tokens, cache-read tokens, output tokens) of one API call."""
+def usage_parts(usage: dict[str, Any]) -> tuple[int, int, int, int]:
+    """(context tokens, cache-read tokens, cache-write tokens, output tokens) of one API call."""
     fresh = int(usage.get("input_tokens") or 0)
     read = int(usage.get("cache_read_input_tokens") or 0)
     write = int(usage.get("cache_creation_input_tokens") or 0)
-    return fresh + read + write, read, int(usage.get("output_tokens") or 0)
+    return fresh + read + write, read, write, int(usage.get("output_tokens") or 0)
 
 
 def scan(path: Path, sess: dict[str, Any], tool_use_id: str | None = None) -> bool:
@@ -57,10 +58,11 @@ def scan(path: Path, sess: dict[str, Any], tool_use_id: str | None = None) -> bo
         if not mid or not isinstance(usage, dict) or mid in sess["recent"]:
             continue
         sess["recent"] = (sess["recent"] + [mid])[-RECENT:]
-        context, read, out = usage_parts(usage)
+        context, read, write, out = usage_parts(usage)
         sess["calls"] += 1
         sess["in"] += context
         sess["cached"] += read
+        sess["written"] = sess.get("written", 0) + write
         sess["out"] += out
         sess["context"] = context
         sess["model"] = msg.get("model") or sess["model"]
@@ -86,6 +88,7 @@ def totals(meter: dict[str, Any], current: str, live: dict[str, Any] | None, cou
         "window": None,
         "in": sum(s["in"] for s in sessions),
         "cached": sum(s["cached"] for s in sessions),
+        "written": sum(s.get("written", 0) for s in sessions),
         "out": sum(s["out"] for s in sessions),
         "resets": meter.get("resets", 0),
         "compacts": meter.get("compacts", 0),
@@ -104,11 +107,12 @@ def totals(meter: dict[str, Any], current: str, live: dict[str, Any] | None, cou
         t["model"] = live.get("model") or t["model"]
         usage = live.get("usage")
         if isinstance(usage, dict) and not counted:
-            context, read, out = usage_parts(usage)
+            context, read, write, out = usage_parts(usage)
             t["turn"] += 1
             t["context"] = context
             t["in"] += context
             t["cached"] += read
+            t["written"] += write
             t["out"] += out  # output so far; the transcript holds the final count on the next call
     # Without a fresh snapshot, keep the window of the last line shown.
     t["window"] = t["window"] or (meter.get("last") or {}).get("window") or state.context_window(t["model"])
@@ -121,8 +125,8 @@ def line(t: dict[str, Any]) -> str:
     limit = t.get("budget")
     over = "" if not limit else (f" (OVER BUDGET {limit:,})" if t["context"] > limit else f" (budget {limit:,})")
     return (f"[meter] turn {t['turn']} | context {t['context']:,}{window}{over} | in {t['in']:,} "
-            f"(cached {t['cached']:,}) out {t['out']:,}{cost} | resets {t['resets']}, compacts {t['compacts']}, "
-            f"edits {t['edits']} | {t['minutes']:.1f} min")
+            f"(cached {t['cached']:,}, written {t.get('written', 0):,}) out {t['out']:,}{cost} | "
+            f"resets {t['resets']}, compacts {t['compacts']}, edits {t['edits']} | {t['minutes']:.1f} min")
 
 
 def run(event: dict[str, Any]) -> str:

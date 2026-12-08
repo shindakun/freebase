@@ -157,7 +157,7 @@ def do_edit(term: str, request: str, call: Hc, sleep=time.sleep) -> int:
     meter, n = count(term, "edits")
     # The new file repeats the usage of the kept calls; the meter counts only what comes after.
     sess = meter["sessions"].setdefault(new, {"offset": 0, "recent": [], "calls": 0, "in": 0, "cached": 0,
-                                              "out": 0, "context": 0, "model": None})
+                                              "written": 0, "out": 0, "context": 0, "model": None})
     sess["offset"] = path.stat().st_size
     state.save_json(state.meter_path(term), meter)
     state.save_json(state.relaunch_path(term), {"resume": new})

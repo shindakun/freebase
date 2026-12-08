@@ -96,6 +96,16 @@ COMPACT = "/compact Keep the task, its current state, decisions, open items and 
 BOUNDARY_S = 30
 
 
+CONTINUE = "Continue the task."
+
+
+def with_notes(head: str, keep: str) -> str:
+    """head, the model's notes, then CONTINUE. Notes that end with CONTINUE do not get it twice."""
+    keep = keep.strip()
+    tail = "" if keep.endswith(CONTINUE) else f" {CONTINUE}"
+    return f"{head} {keep}{tail}"
+
+
 def compacted_since(path: Path | None, offset: int) -> bool:
     """True when the transcript gained a compact_boundary entry after offset."""
     if not path:
@@ -125,11 +135,11 @@ def do_compact(term: str, keep: str, call: Hc, sleep=time.sleep) -> int:
         sleep(1)
     else:
         state.log("reset", f"{term} compact: no compact_boundary in {path}")
-        call("send", term, f"Compaction failed. Your notes: {keep} Continue the task.")
+        call("send", term, with_notes("Compaction failed. Your notes:", keep))
         return 1
     meter, n = count(term, "compacts")
     state.save_json(state.meter_path(term), meter)
-    text = f"Context compacted ({n}). Your notes from before the compaction: {keep} Continue the task."
+    text = with_notes(f"Context compacted ({n}). Your notes from before the compaction:", keep)
     return 0 if call("send", term, text).returncode == 0 else 1
 
 

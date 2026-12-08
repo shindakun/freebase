@@ -334,7 +334,8 @@ Claude Code reads the wrapped text as a chat message, not a command.
 4. The helper sends
    `Context compacted (N). Your notes from before the compaction: TEXT
    Continue the task.` TEXT reaches the new context word for word, at any
-   length.
+   length. When TEXT ends with `Continue the task.`, the helper does not add
+   it again.
 
 Automatic compaction stays off. A compaction runs only when the model asks.
 

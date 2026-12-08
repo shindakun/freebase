@@ -512,6 +512,10 @@ class ContextActionTest(StateDir):
         self.assertEqual(helper.run("t3", "compact", "keep it", lambda *a: fake.__call__(*a), sleep=late), 0)
         self.assertEqual(state.load_json(state.meter_path("t3"), {})["compacts"], 1)
 
+    def test_notes_get_one_continue(self) -> None:
+        self.assertEqual(helper.with_notes("H:", "a. Continue the task. "), "H: a. Continue the task.")
+        self.assertEqual(helper.with_notes("H:", "a."), "H: a. Continue the task.")
+
     def test_compact_sends_instructions_then_seed(self) -> None:
         fake = self.compact_setup(works=True)
         self.assertEqual(helper.run("t3", "compact", "keep the repo state", lambda *a: fake.__call__(*a),
@@ -521,6 +525,7 @@ class ContextActionTest(StateDir):
         self.assertLess(len(helper.COMPACT), 200)
         self.assertIn("Context compacted (1)", sends[1][2])
         self.assertIn("keep the repo state", sends[1][2])
+        self.assertTrue(sends[1][2].endswith("keep the repo state Continue the task."))
         self.assertEqual(state.load_json(state.meter_path("t3"), {})["compacts"], 1)
 
     def test_edit_writes_session_relaunch_and_offset(self) -> None:

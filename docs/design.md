@@ -359,8 +359,10 @@ Automatic compaction stays off. A compaction runs only when the model asks.
   `Compaction failed. Your notes: TEXT` and does not count it.
 - The helper writes every `hc` call and its result to
   `~/.freebase/logs/reset.log`.
-- The archive keeps every reset handoff. An edit keeps the original
-  transcript.
+- The archive keeps every reset handoff. After an edit relaunches, the helper
+  moves the replaced transcript to `~/.freebase/edit/<terminal>.backup.jsonl`.
+  The next edit replaces that backup. The project folder keeps one file per
+  live session, not one copy per edit.
 
 ## Long jobs and helpers
 

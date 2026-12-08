@@ -537,6 +537,8 @@ class ContextActionTest(StateDir):
         self.assertEqual(sends[0], ("send", "t3", "/exit"))
         self.assertIn("removed items 1, 2, 3", sends[1][2])
         self.assertFalse(req.exists())
+        self.assertFalse(src.exists())
+        self.assertTrue((state.root() / "edit" / "t3.backup.jsonl").is_file())
 
     def test_unknown_mode(self) -> None:
         self.assertEqual(helper.run("t3", "bogus", "", FakeHc()), 2)

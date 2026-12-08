@@ -133,6 +133,17 @@ def do_compact(term: str, keep: str, call: Hc, sleep=time.sleep) -> int:
     return 0 if call("send", term, text).returncode == 0 else 1
 
 
+def keep_one_backup(term: str, old: Path) -> None:
+    """Move the replaced transcript out of the project folder. Each edit replaces the last backup."""
+    backup = state.root() / "edit" / f"{term}.backup.jsonl"
+    try:
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        backup.unlink(missing_ok=True)
+        shutil.move(str(old), str(backup))
+    except OSError as e:
+        state.log("reset", f"{term} edit: could not move {old}: {e}")
+
+
 def do_edit(term: str, request: str, call: Hc, sleep=time.sleep) -> int:
     req = state.load_json(Path(request), None)
     if not req:
@@ -157,6 +168,7 @@ def do_edit(term: str, request: str, call: Hc, sleep=time.sleep) -> int:
     if not wait_idle(term, call, sent_ms, 120, sleep):
         state.log("reset", f"{term} edit {n}: the resumed session did not report idle; no seed sent")
         return 1
+    keep_one_backup(term, Path(req["transcript"]))
     dropped = ", ".join(str(i) for i in req["drop"])
     text = f"Context edited ({n}): removed items {dropped}. Continue the task."
     return 0 if call("send", term, text).returncode == 0 else 1

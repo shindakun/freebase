@@ -8,6 +8,7 @@ State lives in FREEBASE_STATE (default ~/.freebase):
     handoff/<key>.md        notes the model keeps across a reset
     handoff/archive/        every handoff used by a reset
     edit/<key>.json         a pending transcript edit from freebase-context
+    edit/<key>.backup.jsonl the transcript the last edit replaced
     relaunch/<key>.json     the session the launcher resumes after /exit
     logs/                   hook and helper logs
 

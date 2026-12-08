@@ -93,6 +93,9 @@ def do_reset(term: str, handoff: str, call: Hc) -> int:
 COMPACT = "/compact Keep the task, its current state, decisions, open items and the user's instructions."
 
 
+BOUNDARY_S = 30
+
+
 def compacted_since(path: Path | None, offset: int) -> bool:
     """True when the transcript gained a compact_boundary entry after offset."""
     if not path:
@@ -115,7 +118,12 @@ def do_compact(term: str, keep: str, call: Hc, sleep=time.sleep) -> int:
     if not wait_idle(term, call, sent_ms, WAIT_S, sleep):
         state.log("reset", f"{term} compact: no idle status after {WAIT_S}s; no seed sent")
         return 1
-    if not compacted_since(path, offset):
+    # The idle status can arrive before the boundary entry reaches the file.
+    for _ in range(BOUNDARY_S):
+        if compacted_since(path, offset):
+            break
+        sleep(1)
+    else:
         state.log("reset", f"{term} compact: no compact_boundary in {path}")
         call("send", term, f"Compaction failed. Your notes: {keep} Continue the task.")
         return 1

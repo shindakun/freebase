@@ -322,9 +322,10 @@ Claude Code reads the wrapped text as a chat message, not a command.
    2,100-character `/compact` arrived as a message.
 2. Claude Code summarizes the conversation and writes a `compact_boundary`
    entry with trigger `manual`.
-3. The helper waits for an `idle` status newer than the send. It checks the
-   transcript for a new `compact_boundary` entry and counts the compaction
-   in the meter only then.
+3. The helper waits for an `idle` status newer than the send. It then checks
+   the transcript for a new `compact_boundary` entry, for up to 30 seconds:
+   the `idle` status can arrive before the entry reaches the file. It counts
+   the compaction in the meter only when the entry appears.
 4. The helper sends
    `Context compacted (N). Your notes from before the compaction: TEXT
    Continue the task.` TEXT reaches the new context word for word, at any

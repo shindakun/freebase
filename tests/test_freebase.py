@@ -501,6 +501,16 @@ class ContextActionTest(StateDir):
         self.assertIn("keep it", sends[1][2])
         self.assertEqual(state.load_json(state.meter_path("t3"), {})["compacts"], 0)
 
+    def test_compact_waits_for_late_boundary(self) -> None:
+        fake = self.compact_setup(works=False)
+        log = Path(state.load_json(state.meter_path("t3"), {})["last"]["transcript"])
+
+        def late(_s: float) -> None:
+            with open(log, "a", encoding="utf-8") as f:
+                f.write('{"type": "system", "subtype": "compact_boundary"}' + chr(10))
+        self.assertEqual(helper.run("t3", "compact", "keep it", lambda *a: fake.__call__(*a), sleep=late), 0)
+        self.assertEqual(state.load_json(state.meter_path("t3"), {})["compacts"], 1)
+
     def test_compact_sends_instructions_then_seed(self) -> None:
         fake = self.compact_setup(works=True)
         self.assertEqual(helper.run("t3", "compact", "keep the repo state", lambda *a: fake.__call__(*a),

@@ -208,6 +208,25 @@ budget, it shows `OVER BUDGET`, and the prompt tells the model to drop,
 compact or reset before its next step. `FREEBASE_BUDGET` or `budget` in
 `~/.freebase/config.json` sets it. The default is 80,000.
 
+Test: one Freebase session on another project, 3,570 API calls over 23 hours
+with the budget at 80,000.
+
+| Action | Count | Median context | Under the budget |
+| --- | --- | --- | --- |
+| Drop | 63 | 71,813 | 56 |
+| Compact | 68 | 75,019 | 55 |
+| Reset | 10 | 84,406 | 3 |
+
+The model acted near the budget, not at task boundaries far below it. 147
+calls ran above the budget. The largest context was 115,588 tokens, before
+the budget existed.
+
+Finding: the helper reported 21 of 57 compactions as failed. In the cases
+checked, the compaction worked: the `idle` status arrived in the same second
+as the `compact_boundary` entry, and the check ran before the entry reached
+the file. The model read `Compaction failed` and compacted again. The helper
+now checks for the entry for up to 30 seconds.
+
 ## Install
 
 1. `python -I install.py`.
